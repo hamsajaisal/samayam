@@ -138,7 +138,33 @@
     return { html: out.join('\n'), headings };
   }
 
-  const api = { render, slug };
+  // Release notes / What's new are written in both languages, each part under a
+  // heading "### മലയാളം" or "### English". Keep only the part for `lang`
+  // (lines outside both parts stay), and drop the language headings.
+  const LANG_HEAD = /^#{2,4}\s*(മലയാളം|English)\s*$/;
+  function pickLang(src, lang) {
+    const want = lang === 'ml' ? 'മലയാളം' : 'English';
+    let cur = null;
+    const out = [];
+    for (const line of String(src || '').replace(/\r/g, '').split('\n')) {
+      const m = LANG_HEAD.exec(line.trim());
+      if (m) { cur = m[1]; continue; }
+      if (/^#{1,2}\s/.test(line)) cur = null; // a new version section
+      if (cur === null || cur === want) out.push(line);
+    }
+    return out.join('\n');
+  }
+  // The "## 1.6.0" section of a What's new file (without its heading), or ''.
+  function versionSection(src, version) {
+    const lines = String(src || '').replace(/\r/g, '').split('\n');
+    const start = lines.findIndex((l) => l.trim() === '## ' + version);
+    if (start < 0) return '';
+    let end = lines.findIndex((l, k) => k > start && /^##\s/.test(l));
+    if (end < 0) end = lines.length;
+    return lines.slice(start + 1, end).join('\n').trim();
+  }
+
+  const api = { render, slug, pickLang, versionSection };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SamayamMD = api;
 })(typeof self !== 'undefined' ? self : this);

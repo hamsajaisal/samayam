@@ -911,8 +911,9 @@ Open the "Excel format help" part to read this inside the app too.
 - **Theme:** System (Windows' setting), Light, Dark, **High contrast**. High contrast helps people with low vision: black background, white text and yellow buttons.
 - **Text size:** 90% to 150%.
 - **Keyboard shortcuts:** a table of all shortcuts.
-- **About:** the app version and where the data file is kept. There are two buttons here:
+- **About:** the app version and where the data file is kept. There are three buttons here:
   - **User guide (F1)** – opens this guide inside the app. No internet needed.
+  - **"What's new"** – what changed in each version, in the app's language. No internet needed. After an update, this page opens once by itself the first time the app starts, with focus on its heading. When you have read it, press **"Continue"** at the end of the page to go to Today.
   - **Open data folder** – opens the folder with the data file.
 
 ### Updates

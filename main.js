@@ -114,6 +114,8 @@ ipcMain.handle('guide:read', async (_e, lang, kind) => {
   const name = 'USER_GUIDE' + (kind === 'visual' ? '_VISUAL' : '') + (lang === 'ml' ? '' : '_EN') + '.md';
   return fs.readFileSync(path.join(__dirname, 'docs', name), 'utf8');
 });
+// What's new in each version (both languages), shown after an update and from Settings.
+ipcMain.handle('whatsnew:read', async () => fs.readFileSync(path.join(__dirname, 'docs', 'WHATS_NEW.md'), 'utf8'));
 // True while Windows reports an assistive technology (NVDA, JAWS, Narrator) using the app.
 ipcMain.handle('a11y:screenReader', async () => app.isAccessibilitySupportEnabled());
 
@@ -315,7 +317,7 @@ async function checkUpdate() {
     } catch { canInstall = false; } // e.g. the release has no latest.yml: offer the download page instead
   }
   if (available && kind === 'portable') canInstall = !!latest.portable;
-  return { kind, current: app.getVersion(), available, version: latest.version, notes: latest.notes.slice(0, 2000), url: latest.url, canInstall };
+  return { kind, current: app.getVersion(), available, version: latest.version, notes: latest.notes.slice(0, 8000), url: latest.url, canInstall };
 }
 async function downloadTo(url, dest, size, onPct) {
   const res = await fetch(url, { headers: { 'User-Agent': UA['User-Agent'] } });

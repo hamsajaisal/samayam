@@ -184,6 +184,23 @@ test('built-in guides: every contents link points to a real heading', () => {
   }
 });
 
+test("what's new: this version is written in both languages", () => {
+  const MD = require('../src/md.js');
+  const fs = require('fs');
+  const path = require('path');
+  const { version } = require('../package.json');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'docs', 'WHATS_NEW.md'), 'utf8');
+  const sec = MD.versionSection(src, version);
+  assert.ok(sec, 'docs/WHATS_NEW.md needs a "## ' + version + '" section');
+  const ml = MD.pickLang(sec, 'ml'), en = MD.pickLang(sec, 'en');
+  assert.ok(/[ഀ-ൿ]/.test(ml) && !/\bThe\b|\bthe\b/.test(ml), 'Malayalam part only Malayalam');
+  assert.ok(/[a-z]/.test(en) && !/[ഀ-ൿ]{6}/.test(en), 'English part only English');
+  assert.ok(!/###/.test(ml + en), 'language headings removed');
+  // the whole file, as the app shows it: older versions are kept, other language dropped
+  const all = MD.pickLang(src, 'en');
+  assert.ok(all.includes('## ' + version) && all.includes('## 1.5.0') && !/[ഀ-ൿ]{6}/.test(all.replace(/^#.*$/m, '')));
+});
+
 test('sunday is not a working day', () => {
   assert.strictEqual(Sub.dayIndexFor(P.defaultSchool(), '2026-11-22'), -1);
 });

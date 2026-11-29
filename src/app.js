@@ -1,5 +1,5 @@
 'use strict';
-/* global I18N, SamayamPresets, SamayamSolver, SamayamSub */
+/* global I18N, SamayamPresets, SamayamSolver, SamayamSub, SamayamMD */
 /* Samayam UI - part 1: core helpers, navigation, dialogs, school profile,
  * teachers, classes & subjects, settings. Part 2 is in app2.js. */
 
@@ -14,6 +14,7 @@ const io = window.api || {
   openDataFolder: async () => {},
   readGuide: async (lang, kind) => (await fetch('../docs/' + guideFile(lang, kind))).text(),
   screenReader: async () => false,
+  readWhatsNew: async () => (await fetch('../docs/WHATS_NEW.md')).text(),
   copyText: async (s) => { await navigator.clipboard.writeText(s); return true; },
   shareWhatsApp: async (s) => { window.open('https://web.whatsapp.com/send?text=' + encodeURIComponent(s)); return 'web'; },
   openUrl: async (u) => window.open(u),
@@ -164,7 +165,7 @@ const NAV = [
   ['settings', 'Settings', '⚙️', '0'],
   ['guide', 'User guide', '📖', 'F1']
 ];
-const ALWAYS_OPEN = ['school', 'settings', 'data', 'guide'];
+const ALWAYS_OPEN = ['school', 'settings', 'data', 'guide', 'whatsnew'];
 const keyLabel = (key) => (key.length === 1 ? 'Alt+' + key : key);
 
 function renderNav() {
@@ -1125,6 +1126,7 @@ VIEWS.settings = () => {
     <p>Samayam (സമയം) – ${esc(t('free and open source school timetable and substitution manager.'))}</p>
     <p id="aboutInfo" class="muted"></p>
     <button type="button" class="btn primary" data-act="openGuide">📖 ${esc(t('User guide'))} (F1)</button>
+    <button type="button" class="btn" data-act="openWhatsNew">📰 ${esc(t("What's new"))}</button>
     <button type="button" class="btn" data-act="openData">${esc(t('Open data folder'))}</button>
   </section>`;
 };
@@ -1161,7 +1163,7 @@ function updatesSection() {
       : t('New versions are installed from GitHub. Nothing is sent except a request for the latest version number.'))}</p>
     <label class="check"><input type="checkbox" id="set_autoupd" data-change="setAutoUpdate" ${D.settings.autoUpdate !== false ? 'checked' : ''} ${dev ? 'disabled' : ''}> ${esc(t('Check for updates automatically when Samayam starts'))}</label>
     <p id="updStatus" class="msg ${u.status === 'error' ? 'err' : u.status === 'none' ? 'ok' : ''}">${esc(updateStatusText())}</p>
-    ${u.status === 'available' && u.notes ? `<details><summary>${esc(t('What is new in'))} ${esc(u.version)}</summary><pre class="notes">${esc(u.notes)}</pre></details>` : ''}
+    ${u.status === 'available' && u.notes ? `<details><summary>${esc(t('What is new in'))} ${esc(u.version)}</summary><div class="guide notes">${SamayamMD.render(SamayamMD.pickLang(u.notes, I18N.getLang())).html}</div></details>` : ''}
     <div class="toolbar">${actions}</div>
   </section>`;
 }

@@ -1398,6 +1398,47 @@ function setGuideKind(kind) {
 }
 ACTIONS.guideKind = (el) => { setGuideKind(el.dataset.kind); render(true); };
 
+// ======================================================================
+// WHAT'S NEW (bundled docs/WHATS_NEW.md, both languages, works offline)
+// ======================================================================
+VIEWS.whatsnew = () => {
+  const lang = I18N.getLang();
+  const head = `<h1>📰 ${esc(t("What's new in Samayam"))}</h1>`;
+  if (S.whatsNewSrc == null) {
+    if (!S.whatsNewLoading) {
+      S.whatsNewLoading = true;
+      Promise.resolve(io.readWhatsNew())
+        .then((txt) => { S.whatsNewSrc = txt; })
+        .catch((err) => { S.whatsNewSrc = '## ?\n\n' + String(err); })
+        .then(() => { S.whatsNewLoading = false; if (S.view === 'whatsnew') render(true); });
+    }
+    return `${head}<p role="status">${esc(t('Loading…'))}</p>`;
+  }
+  // drop the file's own title; the page has its heading
+  const body = SamayamMD.pickLang(S.whatsNewSrc.replace(/^#\s.*$/m, ''), lang);
+  const updated = S.justUpdated ? `<p class="msg ok">${esc(t('Samayam was updated to version'))} ${esc(S.justUpdated)}. ${esc(t('Your data is kept.'))}</p>` : '';
+  return `${head}${updated}
+    <article class="guide" lang="${lang}">${SamayamMD.render(body).html}</article>
+    <p><button type="button" class="btn primary" data-nav="${D.school ? 'dashboard' : 'school'}" id="wnContinue">${esc(t('Continue'))}</button></p>`;
+};
+ACTIONS.openWhatsNew = () => setView('whatsnew');
+// After an update, show What's new once when the new version first starts.
+function whatsNewAfterUpdate(version) {
+  const seen = D.settings.seenVersion;
+  if (seen === version) return;
+  D.settings.seenVersion = version;
+  save();
+  // a fresh install (no school yet, never seen a version) starts on the Welcome page instead
+  if (!seen && !D.school) return;
+  Promise.resolve(io.readWhatsNew()).then((txt) => {
+    S.whatsNewSrc = txt;
+    if (!SamayamMD.versionSection(txt, version)) return; // nothing written for this version
+    S.justUpdated = version;
+    setView('whatsnew');
+    announce(`${t('Samayam was updated to version')} ${version}. ${t("What's new is shown on this page.")}`);
+  }).catch(() => {});
+}
+
 // Links inside the guide: jump to a heading, switch guide language, or open the web.
 function guideLink(e) {
   const a = e.target.closest('a[data-anchor], a[data-guide-file], a[data-external]');
@@ -1602,6 +1643,7 @@ async function init() {
     io.updInfo().then((i) => {
       S.update.info = i;
       if (S.view === 'settings') render(false);
+      if (i.kind !== 'dev' && !i.noAutoCheck) whatsNewAfterUpdate(i.version);
       if (D.settings.autoUpdate !== false && i.kind !== 'dev' && !i.noAutoCheck) setTimeout(() => checkForUpdate(true), 6000);
     }).catch(() => {});
   }
@@ -1754,6 +1796,21 @@ window.__smoke = async () => {
       out['guideBack_' + lang] = S.guideKind + ' / ' + ((await waitGuide(lang, true)).querySelector('h1') || {}).textContent;
     }
     S.srOverride = null;
+    // What's new after an update: shown once, in the app's language, then not again
+    for (const lang of ['ml', 'en']) {
+      if (I18N.getLang() !== lang) ACTIONS.toggleLang();
+      D.settings.seenVersion = '1.0.0';
+      setView('dashboard');
+      whatsNewAfterUpdate('1.6.0');
+      for (let k = 0; k < 40 && !(S.view === 'whatsnew' && $('#main article.guide')); k++) await new Promise((r) => setTimeout(r, 50));
+      const art = $('#main article.guide');
+      const txt = art ? art.textContent : '';
+      out['whatsNew_' + lang] = `view=${S.view} focusH1=${document.activeElement === $('#main h1')} h2=${art ? $$('h2', art).length : 0} otherLang=${lang === 'ml' ? /Choosing from a list/.test(txt) : /[ഀ-ൿ]{6}/.test(txt)} continue=${!!$('#wnContinue')} seen=${D.settings.seenVersion}`;
+      setView('dashboard');
+      whatsNewAfterUpdate('1.6.0');
+      await new Promise((r) => setTimeout(r, 150));
+      out['whatsNewOnce_' + lang] = S.view === 'dashboard' ? 'ok: not shown again' : 'BUG: shown again';
+    }
   } catch (e) {
     out.errors.push(String(e && e.stack || e));
   }

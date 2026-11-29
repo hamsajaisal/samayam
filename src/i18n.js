@@ -169,6 +169,13 @@
     'Download teachers template': 'അധ്യാപക ടെംപ്ലേറ്റ് ഡൗൺലോഡ് ചെയ്യുക',
     'Match the subjects in the file': 'ഫയലിലെ വിഷയങ്ങൾ പൊരുത്തപ്പെടുത്തുക',
     'Assign and generate timetable': 'അധ്യാപകരെ നിയോഗിച്ച് ടൈം ടേബിൾ ഉണ്ടാക്കുക',
+    "What's new": 'പുതിയ മാറ്റങ്ങൾ',
+    "What's new in Samayam": 'സമയം – പുതിയ മാറ്റങ്ങൾ',
+    'What is new in': 'പുതിയ മാറ്റങ്ങൾ:',
+    'Samayam was updated to version': 'സമയം പുതിയ പതിപ്പിലേക്ക് അപ്ഡേറ്റ് ചെയ്തു:',
+    'Your data is kept.': 'നിങ്ങളുടെ ഡാറ്റ അതേപടി ഉണ്ട്.',
+    "What's new is shown on this page.": 'പുതിയ മാറ്റങ്ങൾ ഈ പേജിൽ വായിക്കാം.',
+    'Continue': 'തുടരുക',
     'Saved.': 'സേവ് ചെയ്തു.',
     'Copied.': 'കോപ്പി ചെയ്തു.'
   };

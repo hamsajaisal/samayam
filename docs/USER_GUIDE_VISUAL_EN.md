@@ -859,7 +859,9 @@ In the "⬆️ Updates" card:
 
 ### About
 
-The app version and where the data file is. Two buttons: blue **📖 User guide (F1)** and **Open data folder** (opens the folder with the data file).
+The app version and where the data file is. Three buttons: blue **📖 User guide (F1)**, **📰 What's new**, and **Open data folder** (opens the folder with the data file).
+
+**What's new:** what changed in each version, in the app's language. No internet needed. After an update, this page opens once by itself the first time the app starts, with a green "Samayam was updated to version …" message at the top. When you have read it, click the blue **"Continue"** at the bottom to go to Today.
 
 The data is kept in `%APPDATA%\Samayam\samayam-data.json`. Each save keeps the previous copy as a `.bak` file.
 

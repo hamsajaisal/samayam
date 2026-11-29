@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   info: () => ipcRenderer.invoke('app:info'),
   openDataFolder: () => ipcRenderer.invoke('app:openDataFolder'),
   readGuide: (lang, kind) => ipcRenderer.invoke('guide:read', lang, kind),
+  readWhatsNew: () => ipcRenderer.invoke('whatsnew:read'),
   screenReader: () => ipcRenderer.invoke('a11y:screenReader'),
   updInfo: () => ipcRenderer.invoke('upd:info'),
   updCheck: () => ipcRenderer.invoke('upd:check'),
