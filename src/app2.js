@@ -1362,26 +1362,41 @@ ACTIONS.resetAll = async () => {
 // USER GUIDE (built in, works without internet)
 // ======================================================================
 S.guideCache = {};
-function loadGuide(lang) {
-  if (S.guideCache[lang] || S.guideLoading === lang) return;
-  S.guideLoading = lang;
-  Promise.resolve(io.readGuide(lang))
-    .then((txt) => { S.guideCache[lang] = SamayamMD.render(txt); })
-    .catch((err) => { S.guideCache[lang] = { html: `<h1>${esc(t('User guide'))}</h1><p class="msg err">${esc(String(err))}</p>`, headings: [] }; })
-    .then(() => { S.guideLoading = null; if (S.view === 'guide' && (S.guideLang || 'en') === lang) render(true); });
+function loadGuide(lang, kind) {
+  const key = lang + '|' + kind;
+  if (S.guideCache[key] || S.guideLoading === key) return;
+  S.guideLoading = key;
+  Promise.resolve(io.readGuide(lang, kind))
+    .then((txt) => { S.guideCache[key] = SamayamMD.render(txt); })
+    .catch((err) => { S.guideCache[key] = { html: `<h1>${esc(t('User guide'))}</h1><p class="msg err">${esc(String(err))}</p>`, headings: [] }; })
+    .then(() => { S.guideLoading = null; if (S.view === 'guide' && (S.guideLang || 'en') + '|' + (S.guideKind || 'visual') === key) render(true); });
 }
+// Labels of the "other guide" button, in the language of the guide being read.
+const GUIDE_KIND_LABEL = {
+  keyboard: { en: '⌨️ Keyboard & screen reader guide', ml: '⌨️ കീബോർഡ് & സ്ക്രീൻ റീഡർ ഗൈഡ്' },
+  visual: { en: '🖱️ Mouse & touchpad guide', ml: '🖱️ മൗസ് & ടച്ച്പാഡ് ഗൈഡ്' }
+};
 VIEWS.guide = () => {
   const lang = S.guideLang || I18N.getLang();
-  const doc = S.guideCache[lang];
-  if (!doc) { loadGuide(lang); return `<h1>${esc(t('User guide'))}</h1><p role="status">${esc(t('Loading…'))}</p>`; }
+  const kind = S.guideKind || 'visual';
+  const doc = S.guideCache[lang + '|' + kind];
+  if (!doc) { loadGuide(lang, kind); return `<h1>${esc(t('User guide'))}</h1><p role="status">${esc(t('Loading…'))}</p>`; }
   const other = lang === 'ml' ? 'en' : 'ml';
+  const otherKind = kind === 'visual' ? 'keyboard' : 'visual';
   return `<div class="toolbar">
       <button type="button" class="btn" data-act="guideLang" data-lang="${other}" id="guideSwitch">🌐 ${other === 'ml' ? '<span lang="ml">മലയാളം ഗൈഡ്</span>' : '<span lang="en">English guide</span>'}</button>
+      <button type="button" class="btn" data-act="guideKind" data-kind="${otherKind}" id="guideKindSwitch"><span lang="${lang}">${esc(GUIDE_KIND_LABEL[otherKind][lang])}</span></button>
       <button type="button" class="btn" data-act="openGuideOnline" id="guideOnline">${esc(t('Open online version'))}</button>
     </div>
     <article class="guide" lang="${lang}">${doc.html}</article>`;
 };
 ACTIONS.guideLang = (el) => { S.guideLang = el.dataset.lang; render(true); };
+function setGuideKind(kind) {
+  S.guideKind = kind;
+  D.settings.guideKind = kind; // remembered for the next F1 (a running screen reader still gets the keyboard guide)
+  save();
+}
+ACTIONS.guideKind = (el) => { setGuideKind(el.dataset.kind); render(true); };
 
 // Links inside the guide: jump to a heading, switch guide language, or open the web.
 function guideLink(e) {
@@ -1392,7 +1407,9 @@ function guideLink(e) {
     const h = document.getElementById(a.dataset.anchor);
     if (h) { h.scrollIntoView({ block: 'start' }); h.focus(); }
   } else if (a.dataset.guideFile) {
-    S.guideLang = /USER_GUIDE\.md/i.test(a.dataset.guideFile) ? 'ml' : 'en';
+    const f = a.dataset.guideFile;
+    S.guideLang = /_EN\.md/i.test(f) ? 'en' : 'ml';
+    setGuideKind(/_VISUAL/i.test(f) ? 'visual' : 'keyboard');
     render(true);
   } else {
     io.openUrl(a.getAttribute('href'));
@@ -1421,7 +1438,7 @@ function wireEvents() {
   document.addEventListener('click', (e) => {
     if (guideLink(e)) return;
     const nav = e.target.closest('[data-nav]');
-    if (nav) { setView(nav.dataset.nav); return; }
+    if (nav) { if (nav.dataset.nav === 'guide') ACTIONS.openGuide(); else setView(nav.dataset.nav); return; }
     const a = e.target.closest('[data-act]');
     if (a && ACTIONS[a.dataset.act]) { e.preventDefault(); ACTIONS[a.dataset.act](a, e); }
   });
@@ -1432,8 +1449,11 @@ function wireEvents() {
   // Lists (select): on Windows every arrow key fires "change". Wait until the
   // user confirms (Enter) or leaves the list (Tab), so arrowing through the
   // options only reads them and does not save or redraw the page each time.
+  // A list opened with the mouse saves as soon as an option is clicked, however
+  // long the user takes to choose; a key press on the list goes back to waiting.
   let lastPointer = 0;
-  main.addEventListener('pointerdown', () => (lastPointer = Date.now()));
+  main.addEventListener('pointerdown', (e) => { lastPointer = Date.now(); if (e.target.tagName === 'SELECT') e.target._byPointer = true; });
+  main.addEventListener('keydown', (e) => { if (e.target.tagName === 'SELECT') e.target._byPointer = false; }, true);
   const commitSelect = (el) => {
     if (!el.dataset.pending) return;
     delete el.dataset.pending;
@@ -1445,7 +1465,7 @@ function wireEvents() {
   main.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'SELECT') { e.preventDefault(); commitSelect(e.target); } });
   main.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.tagName === 'SELECT' && !el._applying && document.activeElement === el && Date.now() - lastPointer > 1500) {
+    if (el.tagName === 'SELECT' && !el._applying && !el._byPointer && document.activeElement === el && Date.now() - lastPointer > 1500) {
       el.dataset.pending = '1';
       return;
     }
@@ -1664,6 +1684,16 @@ window.__smoke = async () => {
     nextEl.focus();
     await new Promise((r) => setTimeout(r, 80));
     out.selectCommit = `${whileArrowing ? 'ok: not saved while arrowing' : 'BUG: saved while arrowing'} / ${S.sub.rows[0].subTeacherId !== before ? 'ok: saved on Tab' : 'BUG: not saved on Tab'}`;
+    // A list opened with the mouse saves on click, even when choosing took a while
+    const sm = $('#sb_0');
+    const before2 = S.sub.rows[0].subTeacherId;
+    sm.focus();
+    sm.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 1700));
+    sm.selectedIndex = [...sm.options].findIndex((o) => o.value && o.value !== before2);
+    sm.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 60));
+    out.selectMouse = S.sub.rows[0].subTeacherId !== before2 ? 'ok: saved on mouse choice' : 'BUG: mouse choice not saved';
     // typing a class name into the timetable combo box
     setView('timetable');
     const tb = $('#tt_target');
@@ -1685,17 +1715,45 @@ window.__smoke = async () => {
     lt.click();
     out.langToggle = `${lt1} | Alt+L -> ${afterAlt} | button -> ${I18N.getLang()}`;
     // built-in guide, offline: open with F1, render, follow a contents link
-    for (const lang of ['ml', 'en']) {
-      if (I18N.getLang() !== lang) ACTIONS.toggleLang();
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', bubbles: true }));
-      for (let k = 0; k < 40 && !$('#main article.guide'); k++) await new Promise((r) => setTimeout(r, 50));
-      const art = $('#main article.guide');
+    // Both guides (mouse and keyboard) in both languages.
+    const waitGuide = async (lang, visual) => {
+      for (let k = 0; k < 60; k++) {
+        const a = $('#main article.guide');
+        if (a && a.lang === lang && /മൗസ്|mouse/.test((a.querySelector('h1') || {}).textContent || '') === visual) return a;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return $('#main article.guide');
+    };
+    const checkGuide = (art) => {
       const links = $$('a[data-anchor]', art);
       const broken = links.filter((a) => !document.getElementById(a.dataset.anchor)).length;
       const target = links[8];
       target.click();
-      out['guide_' + lang] = `h1="${(art.querySelector('h1') || {}).textContent}" h2=${$$('h2', art).length} tables=${$$('table', art).length} links=${links.length} broken=${broken} jump=${document.activeElement && document.activeElement.id === target.dataset.anchor ? 'ok' : 'BUG'} focusOnH1First=${art.querySelector('h1') ? 'yes' : 'no'}`;
+      return `h1="${(art.querySelector('h1') || {}).textContent}" h2=${$$('h2', art).length} tables=${$$('table', art).length} links=${links.length} broken=${broken} jump=${document.activeElement && document.activeElement.id === target.dataset.anchor ? 'ok' : 'BUG'}`;
+    };
+    for (const lang of ['ml', 'en']) {
+      if (I18N.getLang() !== lang) ACTIONS.toggleLang();
+      D.settings.guideKind = 'visual';
+      out.screenReaderNow = io.screenReader ? await io.screenReader() : 'n/a';
+      // F1 with a screen reader running: keyboard guide
+      S.srOverride = true;
+      setView('dashboard');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', bubbles: true }));
+      out['guideF1sr_' + lang] = /മൗസ്|mouse/.test(((await waitGuide(lang, false)).querySelector('h1') || {}).textContent) ? 'BUG: mouse guide' : 'ok: keyboard guide';
+      // F1 without a screen reader: mouse guide
+      S.srOverride = false;
+      setView('dashboard');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', bubbles: true }));
+      const vis = await waitGuide(lang, true);
+      out['guide_' + lang] = checkGuide(vis);
+      // first link of the mouse guide goes to the keyboard guide
+      $('a[data-guide-file]', vis).click();
+      const kb = await waitGuide(lang, false);
+      out['guideKb_' + lang] = checkGuide(kb) + ` kind=${S.guideKind} remembered=${D.settings.guideKind}`;
+      $('#guideKindSwitch').click();
+      out['guideBack_' + lang] = S.guideKind + ' / ' + ((await waitGuide(lang, true)).querySelector('h1') || {}).textContent;
     }
+    S.srOverride = null;
   } catch (e) {
     out.errors.push(String(e && e.stack || e));
   }

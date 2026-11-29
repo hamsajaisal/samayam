@@ -6,6 +6,8 @@ Samayam is a free, open-source Windows app for schools. It works with screen rea
 
 📖 **User guide (keyboard-first, for screen-reader users):** [English](docs/USER_GUIDE_EN.md) · [മലയാളം](docs/USER_GUIDE.md) – built into the app: press **F1** (works without internet). Switch the app language with **Alt+L**.
 
+🖱️ **User guide for sighted users (mouse / touchpad):** [English](docs/USER_GUIDE_VISUAL_EN.md) · [മലയാളം](docs/USER_GUIDE_VISUAL.md). F1 opens the keyboard guide while a screen reader is running, otherwise this one; a button at the top of each guide switches to the other.
+
 > ടീച്ചർമാർ ലീവ് ആകുന്ന ദിവസം ഒരു ക്ലാസും ആളില്ലാതെ പോകരുത്. അതിനാണ് ഈ ആപ്പ്. ടൈം ടേബിൾ ഉണ്ടാക്കാനും, ലീവ് ആയ ടീച്ചർമാരുടെ പിരീഡുകൾക്ക് ഫ്രീ ആയ ടീച്ചർമാരെ തുല്യമായി വീതിച്ചു കൊടുക്കാനും, ആ ലിസ്റ്റ് WhatsApp-ലോ PDF ആയോ ഷെയർ ചെയ്യാനും ഇത് സഹായിക്കും.
 
 ## Features

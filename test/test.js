@@ -176,7 +176,7 @@ test('built-in guides: every contents link points to a real heading', () => {
   const MD = require('../src/md.js');
   const fs = require('fs');
   const path = require('path');
-  for (const f of ['USER_GUIDE.md', 'USER_GUIDE_EN.md']) {
+  for (const f of ['USER_GUIDE.md', 'USER_GUIDE_EN.md', 'USER_GUIDE_VISUAL.md', 'USER_GUIDE_VISUAL_EN.md']) {
     const src = fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8');
     const ids = new Set(MD.render(src).headings.map((h) => h.id));
     const missing = [...src.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]).filter((a) => !ids.has(a));

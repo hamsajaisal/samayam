@@ -109,10 +109,13 @@ ipcMain.handle('app:info', async () => ({
 ipcMain.handle('app:openDataFolder', async () => shell.openPath(path.dirname(dataFile())));
 
 // The user guides ship inside the app, so they work without internet.
-ipcMain.handle('guide:read', async (_e, lang) => {
-  const name = lang === 'ml' ? 'USER_GUIDE.md' : 'USER_GUIDE_EN.md';
+// kind 'keyboard': for screen reader users; 'visual': for sighted mouse / touchpad users.
+ipcMain.handle('guide:read', async (_e, lang, kind) => {
+  const name = 'USER_GUIDE' + (kind === 'visual' ? '_VISUAL' : '') + (lang === 'ml' ? '' : '_EN') + '.md';
   return fs.readFileSync(path.join(__dirname, 'docs', name), 'utf8');
 });
+// True while Windows reports an assistive technology (NVDA, JAWS, Narrator) using the app.
+ipcMain.handle('a11y:screenReader', async () => app.isAccessibilitySupportEnabled());
 
 // ---------- sharing ----------
 ipcMain.handle('clip:write', async (_e, text) => {

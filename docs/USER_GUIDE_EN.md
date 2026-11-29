@@ -6,6 +6,8 @@ This guide is written mainly for people who use a screen reader (NVDA, JAWS or W
 
 മലയാളം പതിപ്പ്: [USER_GUIDE.md](USER_GUIDE.md)
 
+Sighted colleagues who use a mouse or touchpad have their own guide: [User guide for mouse and touchpad](USER_GUIDE_VISUAL_EN.md).
+
 ---
 
 ## Contents
@@ -159,9 +161,11 @@ The app remembers your choice, so it opens in the same language next time. After
 - Press **F1**, or the **"User guide"** button in the menu. The guide opens inside the app itself, so it works in schools without internet too.
 - Focus goes to the guide's heading. Move between parts with your screen reader's **H** key.
 - Press Enter on a link in the "Contents" list to jump straight to the heading of that part.
-- At the top of the guide there are two buttons:
+- At the top of the guide there are three buttons:
   - **"മലയാളം ഗൈഡ്" / "English guide"** – change only the guide's language.
+  - **"Mouse & touchpad guide"** – the guide for sighted users. That guide has a **"Keyboard & screen reader guide"** button in the same place, and its very first link also brings you back here.
   - **"Open online version"** – if you have internet, open the GitHub version in your browser.
+- **Which guide opens:** while a screen reader is running, F1 always opens this keyboard guide. Without a screen reader it opens the mouse guide, or the guide you chose last time.
 - To leave the guide, use any of the Alt+1 to Alt+0 shortcuts.
 
 ### How the app talks to you

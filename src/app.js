@@ -12,7 +12,8 @@ const io = window.api || {
   saveData: async (j) => { localStorage.setItem('samayam-data', j); return true; },
   info: async () => ({ version: 'browser', dataFile: 'browser localStorage' }),
   openDataFolder: async () => {},
-  readGuide: async (lang) => (await fetch('../docs/' + (lang === 'ml' ? 'USER_GUIDE.md' : 'USER_GUIDE_EN.md'))).text(),
+  readGuide: async (lang, kind) => (await fetch('../docs/' + guideFile(lang, kind))).text(),
+  screenReader: async () => false,
   copyText: async (s) => { await navigator.clipboard.writeText(s); return true; },
   shareWhatsApp: async (s) => { window.open('https://web.whatsapp.com/send?text=' + encodeURIComponent(s)); return 'web'; },
   openUrl: async (u) => window.open(u),
@@ -200,6 +201,7 @@ ACTIONS.toggleLang = () => {
 function setView(v, opts = {}) {
   if (!D.school && !ALWAYS_OPEN.includes(v)) v = 'school';
   if (v === 'guide' && (opts.lang || !S.guideLang)) S.guideLang = opts.lang || I18N.getLang();
+  if (v === 'guide' && (opts.kind || !S.guideKind)) S.guideKind = opts.kind || D.settings.guideKind || 'visual';
   S.view = v;
   if (v === 'school') S.draft = clone(D.school || PR.defaultSchool());
   if (v === 'substitution' && !S.sub.date) loadSubDate(todayStr());
@@ -1221,6 +1223,16 @@ CHANGES.setTheme = (el) => { D.settings.theme = el.value; applySettings(); save(
 CHANGES.setFont = (el) => { D.settings.fontScale = +el.value; applySettings(); save(); announce(t('Text size') + ' ' + el.value + '%'); };
 ACTIONS.openData = () => io.openDataFolder();
 const GUIDE_BASE = 'https://github.com/hamsajaisal/samayam/blob/main/docs/';
-const guideUrl = () => GUIDE_BASE + (I18N.getLang() === 'ml' ? 'USER_GUIDE.md' : 'USER_GUIDE_EN.md');
-ACTIONS.openGuide = () => setView('guide', { lang: I18N.getLang() });
+// Two guides in two languages: 'keyboard' (screen reader users) and 'visual' (mouse / touchpad).
+function guideFile(lang, kind) {
+  return 'USER_GUIDE' + (kind === 'visual' ? '_VISUAL' : '') + (lang === 'ml' ? '' : '_EN') + '.md';
+}
+const guideUrl = () => GUIDE_BASE + guideFile(S.view === 'guide' ? S.guideLang : I18N.getLang(), S.guideKind || 'visual');
+// F1 / menu: with a screen reader running, open the keyboard guide; otherwise
+// the guide the user last chose, or the mouse guide.
+ACTIONS.openGuide = async () => {
+  let sr = false;
+  try { sr = S.srOverride != null ? S.srOverride : !!(await io.screenReader()); } catch (e) { sr = false; } // srOverride: self-test only
+  setView('guide', { lang: I18N.getLang(), kind: sr ? 'keyboard' : D.settings.guideKind || 'visual' });
+};
 ACTIONS.openGuideOnline = () => { io.openUrl(guideUrl()); announce(t('Opening the online guide in your web browser.')); };
