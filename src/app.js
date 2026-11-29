@@ -123,10 +123,12 @@ function announce(msg) {
 }
 
 // ---------- dialogs (native <dialog>: focus is trapped, Escape closes) ----------
-function modal({ title, body, ok = t('Save'), cancel = t('Cancel'), onOpen }) {
+// help: the Ctrl+F1 help key for this dialog (see help.js)
+function modal({ title, body, ok = t('Save'), cancel = t('Cancel'), onOpen, help }) {
   return new Promise((resolve) => {
     const dlg = $('#dlg');
     const prev = document.activeElement;
+    dlg.dataset.help = help || '';
     dlg.innerHTML = `<form method="dialog" novalidate><h2 id="dlgTitle">${esc(title)}</h2><div class="dlg-body">${body}</div>
       <div class="dlg-actions">${ok ? `<button value="ok" class="btn primary">${esc(ok)}</button>` : ''}${cancel ? `<button value="cancel" class="btn" formnovalidate>${esc(cancel)}</button>` : ''}</div></form>`;
     dlg.setAttribute('aria-labelledby', 'dlgTitle');
@@ -645,7 +647,7 @@ VIEWS.teachers = () => {
   }).join('');
   return `<h1>${esc(t('Teachers'))}</h1>
   <p class="lead">${D.teachers.length} ${esc(t('teachers'))}. ${esc(t('Add each teacher with the subjects they can teach, or import the whole list from an Excel / Google Sheets file.'))}</p>
-  <div class="card">
+  <div class="card" data-help="teachers.import">
     <h2>${esc(t('Import teachers from Excel or Google Sheets'))}</h2>
     <p class="muted">${esc(t('Download the template, share it with the HM (or open it in Google Sheets), fill one row per teacher, download it as .xlsx and import it here. Columns: Name, Short name, Senior/Junior, Subjects, Classes, Max periods per week, Available days, Phone. Only Name and Subjects are needed.'))}</p>
     <div class="toolbar">
@@ -666,7 +668,7 @@ VIEWS.teachers = () => {
     <fieldset><legend>${esc(t('Subjects'))}</legend>${subjectChecks('nt_subj', [], 'nts')}</fieldset>
     <button type="submit" class="btn primary">${esc(t('Add teacher'))}</button>
   </form>
-  ${D.teachers.length ? `<div class="tablewrap"><table class="data"><caption>${esc(t('Teachers'))}</caption>
+  ${D.teachers.length ? `<div class="tablewrap" data-help="teachers.table"><table class="data"><caption>${esc(t('Teachers'))}</caption>
     <thead><tr><th scope="col">${esc(t('Name'))}</th><th scope="col">${esc(t('Short name'))}</th><th scope="col">${esc(t('Subjects'))}</th><th scope="col">${esc(t('Workload'))} (${esc(t('periods/week'))})</th><th scope="col">${esc(t('Class teacher'))}</th><th scope="col">${esc(t('Actions'))}</th></tr></thead>
     <tbody>${rows}</tbody></table></div>` : ''}`;
 };
@@ -728,7 +730,7 @@ ACTIONS.editTeacher = async (el) => {
     <p class="muted">${esc(t('Tick periods when this teacher is never available (for example part-time days or other duties). The generator will not use them.'))}</p>
     <div class="tablewrap">${grid}</div>`;
   const wasOff = [...Array(Dn).keys()].map((d) => [...Array(P).keys()].every((p) => (x.unavailable || []).includes(d + '-' + p)));
-  const fd = await modal({ title: `${t('Edit')}: ${x.name}`, body });
+  const fd = await modal({ title: `${t('Edit')}: ${x.name}`, body, help: 'teachers.edit' });
   if (!fd) return;
   x.name = String(fd.get('name') || x.name).trim() || x.name;
   x.short = uniqueShort(String(fd.get('short') || x.short).trim(), x.id);
@@ -809,11 +811,11 @@ VIEWS.allocation = () => {
       <td><button type="button" class="btn small danger" data-act="delSubject" data-id="${s.id}" aria-label="${esc(t('Delete'))} ${esc(s.name)}">${esc(t('Delete'))}</button></td></tr>`).join('');
   return `<h1>${esc(t('Classes & Subjects'))}</h1>
   <p class="lead">${esc(t('Decide which subjects each class has, how many periods per week, and who teaches them. Each class should fill exactly'))} ${N} ${esc(t('periods per week'))} (${nDays()} × ${nPer()}).</p>
-  <div class="toolbar">
+  <div class="toolbar" data-help="alloc.auto">
     <button type="button" class="btn primary" data-act="autoAssign">${esc(t('Auto-assign teachers'))}</button>
     <span class="muted">${esc(t('Fills only empty teacher slots, using qualified teachers with the lowest workload.'))}</span>
   </div>
-  <div class="tablewrap"><table class="data" style="max-width:640px"><caption>${esc(t('All classes'))}</caption>
+  <div class="tablewrap" data-help="alloc.summary"><table class="data" style="max-width:640px"><caption>${esc(t('All classes'))}</caption>
     <thead><tr><th scope="col">${esc(t('Class'))}</th><th scope="col">${esc(t('Periods planned'))}</th><th scope="col">${esc(t('Teachers'))}</th></tr></thead><tbody>${summary}</tbody></table></div>
   <section class="card" aria-labelledby="alH">
     <h2 id="alH">${esc(t('Subjects for'))} ${esc(c.name)}</h2>
@@ -1008,7 +1010,7 @@ ACTIONS.addCombined = () => {
 ACTIONS.editCombined = async (el) => {
   const l = les(el.dataset.id);
   if (!l) return;
-  const fd = await modal({ title: `${t('Edit combined period')}: ${subjName(l.subjectId)}`, body: combinedForm({ subjectId: l.subjectId, classIds: lcIds(l), teacherIds: l.teacherIds || [], perWeek: l.perWeek, maxPerDay: l.maxPerDay }, 'ed_') });
+  const fd = await modal({ help: 'alloc.combined', title: `${t('Edit combined period')}: ${subjName(l.subjectId)}`, body: combinedForm({ subjectId: l.subjectId, classIds: lcIds(l), teacherIds: l.teacherIds || [], perWeek: l.perWeek, maxPerDay: l.maxPerDay }, 'ed_') });
   if (!fd) return;
   const o = readCombined((n) => fd.get(n), (n) => fd.getAll(n), 'ed_');
   const err = checkCombined(o);
@@ -1108,7 +1110,8 @@ VIEWS.settings = () => {
     ['Ctrl + Z', t('Undo the last timetable change')],
     ['Escape', t('Cancel a pick or close a dialog')],
     ['F1', t('Open the user guide (works without internet)')],
-    ['Alt + L', t('Switch language: English / Malayalam')]
+    ['Alt + L', t('Switch language: English / Malayalam')],
+    ['Ctrl + F1', t('Help for the part of the screen you are in')]
   ];
   return `<h1>${esc(t('Settings'))}</h1>
   <div class="card"><div class="grid3">

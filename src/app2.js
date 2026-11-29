@@ -125,7 +125,7 @@ function ttCell(mode, target, d, p) {
 function ttGridHtml(mode, target, clashKeys) {
   const Dn = nDays(), P = nPer();
   const label = mode === 'teacher' ? tName(target) : (cls(target) || {}).name;
-  let h = `<div class="tablewrap"><table class="tt" role="grid" aria-label="${esc(t('Timetable'))} ${esc(label)}" aria-describedby="ttHelp">
+  let h = `<div class="tablewrap"><table class="tt" data-help="tt.grid" role="grid" aria-label="${esc(t('Timetable'))} ${esc(label)}" aria-describedby="ttHelp">
     <thead><tr><th scope="col">${esc(t('Day'))}</th>`;
   for (let p = 0; p < P; p++) h += `<th scope="col">${esc(t('Period'))} ${p + 1}<small>${esc(pTime(p))}</small></th>`;
   h += '</tr></thead><tbody>';
@@ -185,32 +185,32 @@ VIEWS.timetable = () => {
       <td><button type="button" class="btn small" data-act="restoreVersion" data-id="${v.id}">${esc(t('Restore'))}</button>
       <button type="button" class="btn small danger" data-act="delVersion" data-id="${v.id}" aria-label="${esc(t('Delete'))} ${esc(v.name)}">${esc(t('Delete'))}</button></td></tr>`).join('');
   return `<h1>${esc(t('Timetable'))}</h1>
-  <div class="toolbar">
+  <div class="toolbar" data-help="tt.generate">
     <button type="button" class="btn primary" data-act="generate" ${S.tt.generating ? 'disabled' : ''}>⚡ ${esc(t('Generate timetable'))}</button>
     <button type="button" class="btn" data-act="undo" ${S.undo.length ? '' : 'disabled'}>↶ ${esc(t('Undo'))}</button>
     <button type="button" class="btn" data-act="clearTT">${esc(t('Clear unlocked periods'))}</button>
     <span class="sep" aria-hidden="true"></span>
-    <button type="button" class="btn" data-act="pdfTT" data-what="one">PDF: ${esc(t('this'))}</button>
-    <button type="button" class="btn" data-act="pdfTT" data-what="classes">PDF: ${esc(t('all classes'))}</button>
-    <button type="button" class="btn" data-act="pdfTT" data-what="teachers">PDF: ${esc(t('all teachers'))}</button>
-    <button type="button" class="btn" data-act="pdfTT" data-what="master">PDF: ${esc(t('master'))}</button>
-    <button type="button" class="btn" data-act="excelTT">Excel</button>
+    <button type="button" class="btn" data-act="pdfTT" data-what="one" data-help="tt.print">PDF: ${esc(t('this'))}</button>
+    <button type="button" class="btn" data-act="pdfTT" data-what="classes" data-help="tt.print">PDF: ${esc(t('all classes'))}</button>
+    <button type="button" class="btn" data-act="pdfTT" data-what="teachers" data-help="tt.print">PDF: ${esc(t('all teachers'))}</button>
+    <button type="button" class="btn" data-act="pdfTT" data-what="master" data-help="tt.print">PDF: ${esc(t('master'))}</button>
+    <button type="button" class="btn" data-act="excelTT" data-help="tt.print">Excel</button>
   </div>
   ${status}${clashMsg}
-  <div class="toolbar">
+  <div class="toolbar" data-help="tt.view">
     <fieldset class="row" style="margin:0"><legend>${esc(t('View by'))}</legend>
       <label class="check"><input type="radio" name="ttmode" id="ttm_class" value="class" data-change="ttMode" ${mode === 'class' ? 'checked' : ''}> ${esc(t('Class'))}</label>
       <label class="check"><input type="radio" name="ttmode" id="ttm_teacher" value="teacher" data-change="ttMode" ${mode === 'teacher' ? 'checked' : ''}> ${esc(t('Teacher'))}</label>
     </fieldset>
     ${combo({ id: "tt_target", label: mode === "teacher" ? t("Teacher") : t("Class"), kind: mode, selectedId: target, change: "ttTarget" })}
-    <label class="check"><input type="checkbox" id="tt_list" data-change="ttList" ${S.tt.list ? 'checked' : ''}> ${esc(t('List view'))}</label>
+    <label class="check" data-help="tt.list"><input type="checkbox" id="tt_list" data-change="ttList" ${S.tt.list ? 'checked' : ''}> ${esc(t('List view'))}</label>
     <span class="muted">${filled} ${esc(t('periods filled'))}</span>
   </div>
   <p id="ttHelp" class="muted">${esc(mode === 'class'
     ? t('Arrow keys move between periods. Enter changes a period, Space picks and swaps two periods, L locks, Delete clears, Ctrl+Z undoes. With a mouse you can drag a period onto another to swap.')
     : t('Teacher view is read-only. Press Enter on a period to open that class.'))}</p>
-  ${S.tt.list ? ttListHtml(mode, target) : ttGridHtml(mode, target, clashes.cellKeys)}
-  <details class="card"><summary><strong>${esc(t('Saved versions'))}</strong> (${(D.versions || []).length})</summary>
+  ${S.tt.list ? `<div data-help="tt.list">${ttListHtml(mode, target)}</div>` : ttGridHtml(mode, target, clashes.cellKeys)}
+  <details class="card" data-help="tt.versions"><summary><strong>${esc(t('Saved versions'))}</strong> (${(D.versions || []).length})</summary>
     <div class="row" style="margin:10px 0"><label>${esc(t('Version name'))}<input id="ver_name" placeholder="${esc(t('e.g. Term 1, Exam week'))}"></label>
     <button type="button" class="btn" data-act="saveVersion">${esc(t('Save as version'))}</button></div>
     ${versions ? `<table class="data"><thead><tr><th scope="col">${esc(t('Name'))}</th><th scope="col">${esc(t('Saved'))}</th><th scope="col">${esc(t('Actions'))}</th></tr></thead><tbody>${versions}</tbody></table>` : ''}
@@ -241,6 +241,7 @@ async function editCell(d, p) {
       <br><small class="muted">${placed(l.id)}/${l.perWeek} ${esc(t('placed'))}${conf.length ? ' · ⚠ ' + esc(conf.join('; ')) : ''}</small></span></label>`;
   }));
   const fd = await modal({
+    help: 'tt.edit',
     title: `${(cls(c) || {}).name}: ${sDay(d)}, ${periodLabel(p, true, d)}`,
     body: `<fieldset class="radio-list"><legend>${esc(t('Choose the subject for this period'))}</legend>${opts.join('')}</fieldset>
       <label class="check"><input type="checkbox" name="lock" ${D.timetable.locked[lockKey] ? 'checked' : ''}> ${esc(t('Lock this period (generator will keep it)'))}</label>`
@@ -379,12 +380,12 @@ ACTIONS.generate = async () => {
   const errs = pre.filter((m) => m.level === 'error');
   const warns = pre.filter((m) => m.level === 'warn');
   if (errs.length) {
-    await infoDlg(t('Please fix these first'), `<ul>${errs.map((m) => `<li>${esc(precheckText(m))}</li>`).join('')}</ul>
-      ${warns.length ? `<h3>${esc(t('Also note'))}</h3><ul>${warns.slice(0, 20).map((m) => `<li>${esc(precheckText(m))}</li>`).join('')}</ul>` : ''}`);
+    await modal({ help: 'tt.generate', ok: t('Close'), cancel: '', title: t('Please fix these first'), body: `<ul>${errs.map((m) => `<li>${esc(precheckText(m))}</li>`).join('')}</ul>
+      ${warns.length ? `<h3>${esc(t('Also note'))}</h3><ul>${warns.slice(0, 20).map((m) => `<li>${esc(precheckText(m))}</li>`).join('')}</ul>` : ''}` });
     return;
   }
   if (warns.length) {
-    const ok = await modal({ title: t('Check before generating'), body: `<ul>${warns.slice(0, 30).map((m) => `<li>${esc(precheckText(m))}</li>`).join('')}</ul>${warns.length > 30 ? `<p>… ${warns.length - 30} ${esc(t('more'))}</p>` : ''}<p>${esc(t('Generate anyway?'))}</p>`, ok: t('Generate') });
+    const ok = await modal({ help: 'tt.generate', title: t('Check before generating'), body: `<ul>${warns.slice(0, 30).map((m) => `<li>${esc(precheckText(m))}</li>`).join('')}</ul>${warns.length > 30 ? `<p>… ${warns.length - 30} ${esc(t('more'))}</p>` : ''}<p>${esc(t('Generate anyway?'))}</p>`, ok: t('Generate') });
     if (!ok) return;
   }
   S.tt.generating = true;
@@ -653,7 +654,7 @@ VIEWS.substitution = () => {
       ${rows.length ? `<div class="tablewrap"><table class="data"><caption class="sr-only">${esc(t('Substitutions'))}</caption>
         <thead><tr><th scope="col">${esc(t('Period'))}</th><th scope="col">${esc(t('Class'))}</th><th scope="col">${esc(t('Subject'))}</th><th scope="col">${esc(t('Absent'))}</th><th scope="col">${esc(t('Substitute'))}</th></tr></thead>
         <tbody>${trs}</tbody></table></div>` : `<p class="msg ok">${esc(t('The absent teachers have no classes in this time. Nothing to cover.'))}</p>`}
-      <div class="toolbar">
+      <div class="toolbar" data-help="sub.share">
         <button type="button" class="btn primary" data-act="subWhatsApp">💬 ${esc(t('Share on WhatsApp'))}</button>
         <button type="button" class="btn" data-act="subCopy">📋 ${esc(t('Copy text'))}</button>
         <button type="button" class="btn" data-act="subPdf">📄 ${esc(t('Save PDF'))}</button>
@@ -665,7 +666,7 @@ VIEWS.substitution = () => {
   return `<h1>${esc(t('Leave & Substitution'))}</h1>
   <p class="lead">${esc(t('Choose the date, add the teachers who are on leave, then press Create substitutions. Free teachers are chosen fairly, preferring those who teach the class or subject.'))}</p>
   ${hasTT ? '' : `<p class="msg warn">${esc(t('There is no timetable yet. Generate or import a timetable first.'))}</p>`}
-  <div class="card">
+  <div class="card" data-help="sub.date">
     <div class="row">
       <label>${esc(t('Date'))}<input type="date" id="sub_date" data-change="subDate" value="${esc(ds)}"></label>
       <button type="button" class="btn" data-act="subToday">${esc(t('Today'))}</button>
@@ -1162,6 +1163,7 @@ ACTIONS.impTeachers = async () => {
   if (unknown.length) {
     const opts = sortByName(D.subjects).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
     const fd = await modal({
+      help: 'teachers.import',
       title: t('Match the subjects in the file'),
       ok: t('Continue import'),
       body: `<p>${esc(t('These subject names in the file are not in the school’s subject list. Choose what each one means.'))}</p>
@@ -1439,15 +1441,91 @@ function whatsNewAfterUpdate(version) {
   }).catch(() => {});
 }
 
+// ======================================================================
+// CTRL+F1: HELP FOR THE PART OF THE SCREEN YOU ARE IN
+// ======================================================================
+// Which help key belongs to element el: a dialog's own help, the nearest
+// data-help, the heading the element comes after, or else the page.
+function helpKeyFor(el) {
+  const dlg = $('#dlg');
+  if (dlg.open && dlg.dataset.help) return dlg.dataset.help;
+  const main = $('#main');
+  if (el && main.contains(el)) {
+    const marked = el.closest('[data-help]');
+    if (marked) return marked.dataset.help;
+    let key = null;
+    for (const h of $$('h2[id]', main)) {
+      // the last page heading that comes before the element
+      if (h === el || (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) key = SamayamHelp.H2[h.id] || key;
+    }
+    if (key) return key;
+  }
+  return S.view;
+}
+S.guideRaw = {};
+async function guideText(lang, kind) {
+  const k = lang + '|' + kind;
+  if (S.guideRaw[k] == null) S.guideRaw[k] = await io.readGuide(lang, kind);
+  return S.guideRaw[k];
+}
+async function guideKindNow() {
+  let sr = false;
+  try { sr = S.srOverride != null ? S.srOverride : !!(await io.screenReader()); } catch (e) { sr = false; }
+  return sr ? 'keyboard' : D.settings.guideKind || 'visual';
+}
+ACTIONS.contextHelp = async () => {
+  const hd = $('#helpDlg');
+  if (hd.open) return;
+  const prev = document.activeElement;
+  const key = helpKeyFor(prev);
+  const lang = I18N.getLang();
+  const kind = await guideKindNow();
+  let md = '';
+  try { md = SamayamMD.helpSection(await guideText(lang, kind), SamayamHelp.ref(key, kind) || SamayamHelp.ref(S.view, kind)); } catch (e) { md = ''; }
+  if (!md) { announce(t('No help for this part. Press F1 for the user guide.')); return; }
+  const doc = SamayamMD.render(md);
+  const first = doc.headings[0];
+  hd.innerHTML = `<div class="help-body"><article class="guide" lang="${lang}">${doc.html}</article></div>
+    <div class="dlg-actions"><button type="button" class="btn" id="helpClose" data-act="helpClose">${esc(t('Close'))}</button>
+    <button type="button" class="btn" id="helpFull" data-act="helpFull" ${$('#dlg').open ? 'hidden' : ''} data-lang="${lang}" data-kind="${kind}" data-anchor-id="${esc(first ? first.id : '')}">📖 ${esc(t('Open full guide'))}</button></div>`;
+  if (first) hd.setAttribute('aria-labelledby', first.id);
+  hd.onclose = () => { if (prev && document.contains(prev) && !S.helpLeaving) prev.focus(); S.helpLeaving = false; };
+  hd.showModal();
+  const h = hd.querySelector('h1, h2, h3, h4');
+  if (h) h.focus();
+  S.helpKey = key; // for the self-test
+};
+ACTIONS.helpClose = () => $('#helpDlg').close();
+// Leave the dialog and show the whole guide at that part.
+function openGuideAt(lang, kind, anchorId) {
+  S.helpLeaving = true;
+  if ($('#helpDlg').open) $('#helpDlg').close();
+  if (kind !== (S.guideKind || 'visual')) setGuideKind(kind);
+  setView('guide', { lang, kind });
+  let tries = 0;
+  const jump = () => {
+    const h = anchorId && $('#main article.guide') && document.getElementById(anchorId);
+    if (h) { h.scrollIntoView({ block: 'start' }); h.focus(); }
+    else if (tries++ < 40) setTimeout(jump, 50);
+  };
+  jump();
+}
+ACTIONS.helpFull = (el) => openGuideAt(el.dataset.lang, el.dataset.kind, el.dataset.anchorId);
+
 // Links inside the guide: jump to a heading, switch guide language, or open the web.
 function guideLink(e) {
   const a = e.target.closest('a[data-anchor], a[data-guide-file], a[data-external]');
   if (!a) return false;
   e.preventDefault();
+  const hd = $('#helpDlg');
+  const inHelp = hd.open && hd.contains(a);
   if (a.dataset.anchor) {
     const h = document.getElementById(a.dataset.anchor);
-    if (h) { h.scrollIntoView({ block: 'start' }); h.focus(); }
+    if (h && (!inHelp || hd.contains(h))) { h.scrollIntoView({ block: 'start' }); h.focus(); }
+    else if (inHelp && !$('#dlg').open) { const b = $('#helpFull'); openGuideAt(b.dataset.lang, b.dataset.kind, a.dataset.anchor); }
   } else if (a.dataset.guideFile) {
+    if (inHelp && $('#dlg').open) return true; // finish the open dialog first
+    if (inHelp) { S.helpLeaving = true; hd.close(); }
     const f = a.dataset.guideFile;
     S.guideLang = /_EN\.md/i.test(f) ? 'en' : 'ml';
     setGuideKind(/_VISUAL/i.test(f) ? 'visual' : 'keyboard');
@@ -1609,7 +1687,8 @@ function wireEvents() {
     else render(false);
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === "F1") { e.preventDefault(); ACTIONS.openGuide(); return; }
+    if (e.key === 'F1' && e.ctrlKey) { e.preventDefault(); ACTIONS.contextHelp(); return; }
+    if (e.key === "F1") { e.preventDefault(); if (!$('#helpDlg').open) ACTIONS.openGuide(); return; }
     if (e.altKey && !e.ctrlKey && e.code === "KeyL") { e.preventDefault(); ACTIONS.toggleLang(); const lt = document.getElementById("langToggle"); if (document.activeElement === document.body && lt) lt.focus(); return; }
     if (e.altKey && !e.ctrlKey && /^Digit[0-9]$/.test(e.code)) {
       const k = e.code.slice(5);
@@ -1795,6 +1874,49 @@ window.__smoke = async () => {
       $('#guideKindSwitch').click();
       out['guideBack_' + lang] = S.guideKind + ' / ' + ((await waitGuide(lang, true)).querySelector('h1') || {}).textContent;
     }
+    // Ctrl+F1: help for where the focus is, in a dialog; Escape returns to the same place
+    S.srOverride = true; // keyboard guide
+    const ctrlF1 = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', ctrlKey: true, bubbles: true }));
+    const helpCase = async (label, setup) => {
+      const el = setup();
+      if (el) el.focus();
+      const before = document.activeElement;
+      ctrlF1();
+      for (let k = 0; k < 40 && !$('#helpDlg').open; k++) await new Promise((r) => setTimeout(r, 50));
+      const hd = $('#helpDlg');
+      const h = hd.querySelector('h2, h3');
+      const res = `${S.helpKey} -> "${h ? h.textContent.slice(0, 40) : 'NONE'}" focus=${document.activeElement === h}`;
+      hd.close();
+      await new Promise((r) => setTimeout(r, 30));
+      out['help_' + label] = res + ` back=${document.activeElement === before}`;
+    };
+    if (I18N.getLang() !== 'en') ACTIONS.toggleLang();
+    await helpCase('ttGrid', () => { setView('timetable'); return $('#cell_1_2'); });
+    await helpCase('ttPdf', () => { setView('timetable'); return $('[data-act="pdfTT"][data-what="classes"]'); });
+    await helpCase('schoolTimes', () => { setView('school'); return $('#pt_0_s'); });
+    await helpCase('specialDays', () => { setView('school'); return $('#sd_note'); });
+    await helpCase('subResult', () => { setView('substitution'); return $('#sb_0'); });
+    await helpCase('backup', () => { setView('data'); return $('[data-act="backup"]'); });
+    await helpCase('dashboard', () => { setView('dashboard'); return null; });
+    // inside a dialog: its own help, and the dialog stays open underneath
+    setView('teachers');
+    const editBtn = $('[data-act="editTeacher"]');
+    editBtn.click();
+    await new Promise((r) => setTimeout(r, 50));
+    await helpCase('editTeacherDialog', () => $('#dlg input[name="phone"]'));
+    out.help_dialogStillOpen = $('#dlg').open;
+    $('#dlg').close();
+    S.srOverride = false; // mouse guide, Malayalam
+    ACTIONS.toggleLang();
+    await helpCase('ttGridVisualMl', () => { setView('timetable'); return $('#cell_0_0'); });
+    // "Open full guide" from the help dialog: whole guide, focus on that part
+    $('#cell_0_0').focus();
+    ctrlF1();
+    for (let k = 0; k < 40 && !$('#helpDlg').open; k++) await new Promise((r) => setTimeout(r, 50));
+    const wantId = $('#helpFull').dataset.anchorId;
+    $('#helpFull').click();
+    for (let k = 0; k < 60 && !(document.activeElement && document.activeElement.id === wantId); k++) await new Promise((r) => setTimeout(r, 50));
+    out.help_openFull = `view=${S.view} dialogOpen=${$('#helpDlg').open} focusOnPart=${document.activeElement && document.activeElement.id === wantId}`;
     S.srOverride = null;
     // What's new after an update: shown once, in the app's language, then not again
     for (const lang of ['ml', 'en']) {

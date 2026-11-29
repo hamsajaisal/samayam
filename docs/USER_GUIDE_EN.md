@@ -123,6 +123,7 @@ The app window has two parts:
 | **Up and Down arrows** | Change the choice in a list (combo box); change radio buttons; increase or decrease the number in a number box |
 | **Escape** | Close an open dialog without saving |
 | **F1** | Open this guide inside the app (no internet needed) |
+| **Ctrl+F1** | Help for just the part of the screen you are in, in a dialog. Escape closes it and focus goes back to where you were |
 | **Alt+L** | Switch language: English ↔ Malayalam |
 
 Page shortcuts:
@@ -159,6 +160,10 @@ The app remembers your choice, so it opens in the same language next time. After
 ### Reading this guide inside the app
 
 - Press **F1**, or the **"User guide"** button in the menu. The guide opens inside the app itself, so it works in schools without internet too.
+- **Ctrl+F1 – help for where you are:** instead of the whole guide, only the part of the guide about where you are now opens, in a dialog.
+  - For example: in the timetable grid you get "9.3 Moving around the grid"; in the substitution table, "10.3"; in the School Profile timings, "6.2"; in the dialog for editing a teacher, "7.4". It works on every page.
+  - Focus goes to the heading of the help. When you have read it, press **Escape**; focus goes back exactly where you were (for example the same cell of the grid).
+  - At the end of the dialog, **"Open full guide"** opens the whole guide at that part.
 - Focus goes to the guide's heading. Move between parts with your screen reader's **H** key.
 - Press Enter on a link in the "Contents" list to jump straight to the heading of that part.
 - At the top of the guide there are three buttons:
@@ -1031,6 +1036,7 @@ Data is kept in the file `%APPDATA%\Samayam\samayam-data.json`. Each time it sav
 | Alt+9 | Import / Export |
 | Alt+0 | Settings |
 | F1 | Open this guide inside the app (no internet needed) |
+| Ctrl+F1 | Help for the part of the screen you are in (dialog; Escape closes it) |
 | Alt+L | Switch language: English ↔ Malayalam |
 | Tab / Shift+Tab | Next / previous control |
 | Escape | Close a dialog |

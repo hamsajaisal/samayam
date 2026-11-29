@@ -71,6 +71,10 @@ function runSmoke() {
         const img = await win.webContents.capturePage();
         fs.writeFileSync(path.join(dir, v + '.png'), img.toPNG());
       }
+      await win.webContents.executeJavaScript('setView("timetable"); document.getElementById("cell_1_2").focus(); ACTIONS.contextHelp(); 1');
+      await new Promise((r) => setTimeout(r, 500));
+      fs.writeFileSync(path.join(dir, 'help-dialog.png'), (await win.webContents.capturePage()).toPNG());
+      await win.webContents.executeJavaScript('document.getElementById("helpDlg").close(); 1');
       await win.webContents.executeJavaScript('D.settings.theme="dark"; applySettings(); setView("timetable"); 1');
       await new Promise((r) => setTimeout(r, 400));
       fs.writeFileSync(path.join(dir, 'timetable-dark.png'), (await win.webContents.capturePage()).toPNG());

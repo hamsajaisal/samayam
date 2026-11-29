@@ -176,6 +176,9 @@
     'Your data is kept.': 'നിങ്ങളുടെ ഡാറ്റ അതേപടി ഉണ്ട്.',
     "What's new is shown on this page.": 'പുതിയ മാറ്റങ്ങൾ ഈ പേജിൽ വായിക്കാം.',
     'Continue': 'തുടരുക',
+    'Open full guide': 'ഗൈഡ് മുഴുവനായി തുറക്കുക',
+    'Help for the part of the screen you are in': 'ഇപ്പോൾ നിൽക്കുന്ന ഭാഗത്തിന്റെ സഹായം',
+    'No help for this part. Press F1 for the user guide.': 'ഈ ഭാഗത്തിന് പ്രത്യേക സഹായമില്ല. ഗൈഡ് മുഴുവനായി കാണാൻ F1 അമർത്തുക.',
     'Saved.': 'സേവ് ചെയ്തു.',
     'Copied.': 'കോപ്പി ചെയ്തു.'
   };

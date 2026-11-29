@@ -202,3 +202,8 @@ dialog form { padding: 20px 22px; }
 :root[data-theme="contrast"] .upd-note { color: #ffff00; }
 .guide.notes { background: var(--panel-2); padding: 4px 14px; border-radius: 8px; margin-top: 8px; }
 pre.notes { white-space: pre-wrap; background: var(--panel-2); padding: 10px 12px; border-radius: 8px; max-height: 260px; overflow-y: auto; font-family: inherit; }
+
+/* Ctrl+F1 help dialog */
+.help-dlg { width: min(780px, 94vw); padding: 20px 22px; }
+.help-dlg .help-body { max-height: 68vh; overflow-y: auto; padding-right: 6px; }
+.help-dlg .guide h2, .help-dlg .guide h3 { margin-top: 0; padding-top: 0; border-top: 0; }

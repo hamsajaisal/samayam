@@ -164,7 +164,38 @@
     return lines.slice(start + 1, end).join('\n').trim();
   }
 
-  const api = { render, slug, pickLang, versionSection };
+  // One part of a guide, for Ctrl+F1 help. ref examples:
+  //   "12"   -> the "## 12. …" section       "9.3" -> the "### 9.3 …" part
+  //   "14>Backup|ബാക്കപ്പ്" -> inside section 14, the "###" heading containing one of these words
+  // Returns the Markdown from that heading to the next heading of the same or a higher level, or ''.
+  function helpSection(src, ref) {
+    const lines = String(src || '').replace(/\r/g, '').split('\n');
+    const heads = [];
+    let fence = false;
+    lines.forEach((l, k) => {
+      if (/^\s*```/.test(l)) fence = !fence;
+      const m = !fence && /^(#{1,6})\s+(.*)$/.exec(l);
+      if (m) heads.push({ k, level: m[1].length, text: m[2].trim() });
+    });
+    const [num, sub] = String(ref).split('>');
+    const esc = num.replace(/\./g, '\\.');
+    const re = num.includes('.') ? new RegExp('^' + esc + '\\s') : new RegExp('^' + esc + '\\.\\s');
+    let hi = heads.findIndex((h) => re.test(h.text));
+    if (hi < 0) return '';
+    if (sub) {
+      const words = sub.split('|');
+      const top = heads[hi];
+      let j = hi + 1;
+      for (; j < heads.length && heads[j].level > top.level; j++) if (words.some((w) => heads[j].text.includes(w))) break;
+      if (j >= heads.length || heads[j].level <= top.level) return '';
+      hi = j;
+    }
+    const h = heads[hi];
+    const next = heads.find((x, k) => k > hi && x.level <= h.level);
+    return lines.slice(h.k, next ? next.k : lines.length).join('\n').replace(/\n+-{3,}\s*$/, '').trim();
+  }
+
+  const api = { render, slug, pickLang, versionSection, helpSection };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SamayamMD = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -206,6 +206,7 @@ The app remembers the language. In Malayalam the menu, headings and main buttons
 ### Reading this guide inside the app
 
 - Click **📖 User guide** in the menu, or press **F1**.
+- **Ctrl+F1 – help for where you are:** click a box or button, then press Ctrl+F1, and only the part of the guide about it opens in a dialog. For example, click a cell of the timetable grid and press Ctrl+F1 to get "9.3 Reading the grid". It works on every page. **Close** (or Esc) closes it; **"Open full guide"** opens the whole guide at that part.
 - Click any link in "Contents" at the top to jump to that section.
 - Three buttons at the top of the guide:
   - **"മലയാളം ഗൈഡ്" / "English guide"** – change only the language of the guide.
@@ -895,6 +896,7 @@ Everything can be done with the mouse alone, but these make you faster. In the m
 |---|---|
 | Alt+1 … Alt+9, Alt+0 | Go straight to a menu page (Alt+1 = Today, Alt+3 = Leave & Substitution, Alt+4 = Timetable …) |
 | F1 | This guide |
+| Ctrl+F1 | Help for just the part you clicked |
 | Alt+L | Switch language |
 | Esc | Close a dialog |
 | Enter | In a name box: pick the name / add to the leave list |

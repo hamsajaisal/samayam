@@ -184,6 +184,31 @@ test('built-in guides: every contents link points to a real heading', () => {
   }
 });
 
+test('Ctrl+F1 help: every part of the screen finds its part in all four guides', () => {
+  const MD = require('../src/md.js');
+  const H = require('../src/help.js');
+  const fs = require('fs');
+  const path = require('path');
+  const files = { keyboard: ['USER_GUIDE.md', 'USER_GUIDE_EN.md'], visual: ['USER_GUIDE_VISUAL.md', 'USER_GUIDE_VISUAL_EN.md'] };
+  const missing = [];
+  for (const [kind, fl] of Object.entries(files)) {
+    for (const f of fl) {
+      const src = fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8');
+      for (const key of Object.keys(H.MAP)) {
+        const sec = MD.helpSection(src, H.ref(key, kind));
+        if (!sec || sec.split('\n').length < 3) missing.push(`${f}: ${key} (${H.ref(key, kind)})`);
+      }
+    }
+  }
+  for (const k of Object.values(H.H2)) if (!H.MAP[k]) missing.push('H2 -> unknown key ' + k);
+  assert.deepStrictEqual(missing, []);
+  // the part ends where the next part of the same level starts
+  const en = fs.readFileSync(path.join(__dirname, '..', 'docs', 'USER_GUIDE_EN.md'), 'utf8');
+  const s = MD.helpSection(en, '9.3');
+  assert.ok(s.startsWith('### 9.3 ') && !s.includes('### 9.4'));
+  assert.ok(MD.helpSection(en, '14>Backup').startsWith('### Backup'));
+});
+
 test("what's new: this version is written in both languages", () => {
   const MD = require('../src/md.js');
   const fs = require('fs');
