@@ -10,6 +10,7 @@ const PR = SamayamPresets;
 const io = window.api || {
   loadData: async () => localStorage.getItem('samayam-data'),
   saveData: async (j) => { localStorage.setItem('samayam-data', j); return true; },
+  saveDataSync: (j) => { localStorage.setItem('samayam-data', j); return true; },
   info: async () => ({ version: 'browser', dataFile: 'browser localStorage' }),
   openDataFolder: async () => {},
   readGuide: async (lang, kind) => (await fetch('../docs/' + guideFile(lang, kind))).text(),
@@ -30,6 +31,7 @@ const S = {
   view: 'dashboard',
   draft: null,
   timeDay: 'all',
+  timeSec: '', // section whose timings are shown in the profile ('' = common)
   alClass: null,
   tt: { mode: 'class', target: null, list: false, picked: null, focus: { d: 0, p: 0 }, generating: false, lastGen: null },
   undo: [],
@@ -60,23 +62,37 @@ function fmtDate(ds, short) {
 }
 const dayName = (wd) => t(WD[wd]);
 const nDays = () => D.school.workingDays.length;
-const nPer = () => D.school.periodsPerDay;
+const TM = SamayamTiming;
+const hasSections = () => TM.hasSections(D.school); // some sections have their own timings
+const nPer = () => TM.gridPeriods(D.school); // most periods any class has in a day
+const levelOf = (classId) => (cls(classId) || {}).level;
+const clPer = (classId) => TM.periodsOf(D.school, levelOf(classId)); // periods a day of this class
+const clWeek = (classId) => nDays() * clPer(classId);
+const rowLevel = (r) => levelOf((r.classIds || [r.classId])[0]);
+const groupLabel = (x) => x.levels.join(', ');
+// Section whose timings suit this teacher: '' = common, null = teaches in
+// sections with different timings, so a period number alone gives no time.
+function teacherLevel(tid) {
+  if (!hasSections()) return '';
+  const gs = new Set();
+  D.lessons.forEach((l) => { if ((l.teacherIds || []).includes(tid)) lcIds(l).forEach((c) => gs.add(TM.groupOf(D.school, levelOf(c)))); });
+  return gs.size > 1 ? null : [...gs][0] || '';
+}
 const sDay = (d) => dayName(D.school.workingDays[d]);
 const dayIdx = (ds) => SamayamSub.dayIndexFor(D.school, ds, D.specialDays);
 // Period timings of timetable day d. Some days (often Friday) can have their
-// own timings in school.dayTimes, keyed by weekday number (1 = Monday).
-function periodTimesFor(d) {
-  const s = D.school;
-  const wd = d == null || d < 0 ? null : s.workingDays[d];
-  return (wd != null && s.dayTimes && s.dayTimes[wd]) || s.periodTimes || [];
+// own timings in school.dayTimes, keyed by weekday number (1 = Monday), and
+// some sections too (timing.js). level null = no single time (see teacherLevel).
+function hasOwnTimes(d, level) {
+  const g = TM.groupOf(D.school, level), s = g ? D.school.sectionTimes[g] : D.school;
+  return level !== null && !!(s.dayTimes && s.dayTimes[D.school.workingDays[d]]);
 }
-const hasOwnTimes = (d) => !!(D.school.dayTimes && D.school.dayTimes[D.school.workingDays[d]]);
-function pTime(p, d) {
-  const pt = periodTimesFor(d)[p];
+function pTime(p, d, level) {
+  const pt = level === null ? null : TM.timesOf(D.school, d, level)[p];
   return pt && pt.start ? `${pt.start}–${pt.end}` : '';
 }
-function periodLabel(p, withTime = true, d) {
-  const tm = withTime ? pTime(p, d) : '';
+function periodLabel(p, withTime = true, d, level) {
+  const tm = withTime ? pTime(p, d, level) : '';
   return `${t('Period')} ${p + 1}${tm ? ' (' + tm + ')' : ''}`;
 }
 const subj = (id) => D.subjects.find((x) => x.id === id);
@@ -107,8 +123,103 @@ function teacherLoad(id) { return PR.teacherLoad(D, id); }
 let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => io.saveData(JSON.stringify(D)), 300);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    Promise.resolve(io.saveData(JSON.stringify(D))).catch((err) => {
+      console.error(err);
+      announce(t('Could not save to the computer. Check the free disk space.'));
+    });
+  }, 300);
 }
+// A box the user is still typing in has not sent its "change" yet. Leaving it
+// now (before the page changes or the app closes) makes sure it is saved.
+function flushEdits() {
+  const el = document.activeElement;
+  if (!el || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || !$('#main').contains(el)) return;
+  S.applyNow = true;
+  try { el.blur(); } finally { S.applyNow = false; }
+}
+function saveBeforeClose() {
+  flushEdits();
+  if (!saveTimer) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  io.saveDataSync(JSON.stringify(D));
+}
+
+// ---------- unfinished entries ----------
+// What is typed in a form but not yet saved / added is kept in D.drafts, so the
+// user can stop half way, go to another page or close the app, and continue later.
+// School profile: D.drafts.school. Other forms: any element with data-keep="name";
+// its changed fields are kept in D.drafts.forms[name].
+function schoolKey(s) {
+  return JSON.stringify(Object.assign({}, s, {
+    levels: [...s.levels].sort(),
+    periodTimes: s.periodTimes.slice(0, s.periodsPerDay),
+    dayTimes: Object.entries(s.dayTimes || {}).map(([wd, a]) => [wd, a.slice(0, s.periodsPerDay)]),
+    sectionTimes: Object.keys(s.sectionTimes || {}).sort().map((l) => {
+      const x = s.sectionTimes[l];
+      return [l, +x.periods, +x.lunchAfter, x.periodTimes.slice(0, x.periods), Object.entries(x.dayTimes || {}).map(([wd, a]) => [wd, a.slice(0, x.periods)])];
+    })
+  }));
+}
+function keepSchoolDraft() {
+  if (schoolKey(S.draft) === schoolKey(D.school || PR.defaultSchool())) delete D.drafts.school;
+  else D.drafts.school = clone(S.draft);
+  save();
+}
+const keepFields = (box) => $$('input, select, textarea', box).filter((el) => el.id || el.name);
+const keepKey = (el) => el.id || `${el.name}=${el.value}`;
+function isDefault(el) {
+  if (el.type === 'checkbox') return el.checked === el.defaultChecked;
+  if (el.tagName === 'SELECT') return el.selectedIndex === Math.max(0, [...el.options].findIndex((o) => o.defaultSelected));
+  return el.value === el.defaultValue;
+}
+function keepForm(box) {
+  const vals = {};
+  for (const el of keepFields(box)) if (!isDefault(el)) vals[keepKey(el)] = el.type === 'checkbox' ? el.checked : el.value;
+  const forms = (D.drafts.forms = D.drafts.forms || {});
+  if (Object.keys(vals).length) forms[box.dataset.keep] = vals;
+  else delete forms[box.dataset.keep];
+  save();
+}
+function clearForm(name) { if (D.drafts.forms) delete D.drafts.forms[name]; }
+function draftNote(name, text) {
+  return `<p class="msg warn">📝 ${esc(text)} <button type="button" class="btn small" data-act="discardDraft" data-form="${name}">${esc(t('Discard these entries'))}</button></p>`;
+}
+function restoreForms() {
+  for (const box of $$('#main [data-keep]')) {
+    const vals = (D.drafts.forms || {})[box.dataset.keep];
+    if (!vals) continue;
+    for (const el of keepFields(box)) {
+      const v = vals[keepKey(el)];
+      if (v === undefined) continue;
+      if (el.type === 'checkbox') el.checked = v;
+      else if (el.tagName !== 'SELECT' || [...el.options].some((o) => o.value === v)) el.value = v;
+    }
+    box.insertAdjacentHTML('afterbegin', draftNote(box.dataset.keep, t('Unfinished entries from before are kept here. You can continue.')));
+    const det = box.closest('details');
+    if (det) det.open = true;
+  }
+}
+// Pages with unfinished entries: [view, label]
+const DRAFT_PLACES = { teacher: ['teachers', 'Add teacher'], divisions: ['school', 'Classes and divisions'], newClass: ['school', 'Add one class'], special: ['school', 'Special days'], combined: ['allocation', 'Combined periods (language groups)'], newSubject: ['allocation', 'New subject name'], newExam: ['exam', 'New exam'] };
+function draftPlaces() {
+  const out = D.drafts.school ? [['school', 'School Profile']] : [];
+  for (const k of Object.keys(D.drafts.forms || {})) if (DRAFT_PLACES[k]) out.push(DRAFT_PLACES[k]);
+  return out;
+}
+ACTIONS.discardDraft = async (el) => {
+  const name = el.dataset.form;
+  if (!(await confirmDlg(t('Discard these unfinished entries? What was saved before does not change.'), t('Discard')))) return;
+  if (name === 'school') { delete D.drafts.school; S.timeSec = ''; S.secOpen = false; S.draft = clone(D.school || PR.defaultSchool()); } else clearForm(name);
+  save();
+  render(false);
+  const box = name === 'school' ? $('#schoolForm') : $(`[data-keep="${name}"]`);
+  const first = box && box.querySelector('input, select');
+  if (first) first.focus();
+  announce(t('Unfinished entries discarded.'));
+};
 
 let toastTimer = null;
 function announce(msg) {
@@ -159,6 +270,7 @@ const NAV = [
   ['now', 'Now', '🕒', '2'],
   ['substitution', 'Leave & Substitution', '🔁', '3'],
   ['timetable', 'Timetable', '📅', '4'],
+  ['exam', 'Exam Duty', '📝', 'E'],
   ['allocation', 'Classes & Subjects', '📚', '5'],
   ['teachers', 'Teachers', '👩‍🏫', '6'],
   ['school', 'School Profile', '🏫', '7'],
@@ -202,17 +314,20 @@ ACTIONS.toggleLang = () => {
 };
 
 function setView(v, opts = {}) {
+  flushEdits();
   if (!D.school && !ALWAYS_OPEN.includes(v)) v = 'school';
   if (v === 'guide' && (opts.lang || !S.guideLang)) S.guideLang = opts.lang || I18N.getLang();
   if (v === 'guide' && (opts.kind || !S.guideKind)) S.guideKind = opts.kind || D.settings.guideKind || 'visual';
   S.view = v;
-  if (v === 'school') S.draft = clone(D.school || PR.defaultSchool());
+  if (v === 'school') S.draft = Object.assign(PR.defaultSchool(), clone(D.drafts.school || D.school || {}));
   if (v === 'substitution' && !S.sub.date) loadSubDate(todayStr());
   if (v === 'timetable' && opts.mode) { S.tt.mode = opts.mode; S.tt.target = opts.target; }
   render(true);
+  if ($('#main [data-act="discardDraft"]')) announce(t('Unfinished entries from before are kept here. You can continue.'));
 }
 
-const FOCUSABLE = 'input, select, textarea, button, summary, [tabindex="0"]';
+// the discard button comes and goes, so it must not count as a position
+const FOCUSABLE = 'input, select, textarea, button:not([data-act="discardDraft"]), summary, [tabindex="0"]';
 function render(focusHeading) {
   const active = document.activeElement;
   const prevId = active && active.id;
@@ -227,7 +342,11 @@ function render(focusHeading) {
     console.error(err);
     html = `<h1 tabindex="-1">Error</h1><p class="msg err">${esc(err.message)}</p>`;
   }
+  // a part the user opened or closed stays that way when the page is redrawn
+  const openState = focusHeading ? [] : $$('details[id]', main).map((d) => [d.id, d.open]);
   main.innerHTML = html;
+  openState.forEach(([id, open]) => { const d = document.getElementById(id); if (d) d.open = open; });
+  restoreForms();
   const h1 = $('#main h1');
   if (h1) h1.setAttribute('tabindex', '-1');
   document.title = (h1 ? h1.textContent + ' – ' : '') + 'Samayam';
@@ -289,23 +408,48 @@ function teacherOptions(selected, subjectId, includeNone = true, noneLabel) {
 // ======================================================================
 // SCHOOL PROFILE
 // ======================================================================
+// The timings being edited: the common ones, or those of the section S.timeSec.
+const draftTimes = () => (S.timeSec ? S.draft.sectionTimes[S.timeSec] : S.draft);
+const draftPeriods = () => +(S.timeSec ? draftTimes().periods : S.draft.periodsPerDay) || 1;
+function sectionPicker(s) {
+  const secs = s.sectionTimes || {};
+  const own = s.levels.filter((l) => secs[l]);
+  if (s.levels.length < 2) return '';
+  const on = own.length || S.secOpen;
+  const name = (l) => t(PR.LEVELS[l].label);
+  let h = `<label class="check" data-help="school.sections"><input type="checkbox" id="sc_secs" data-draft-secs ${on ? 'checked' : ''}> ${esc(t('Some sections have different timings'))}</label>`;
+  if (!on) return h;
+  h += `<fieldset data-help="school.sections"><legend>${esc(t('Sections with their own timings'))}</legend>
+      ${s.levels.map((l) => `<label class="check"><input type="checkbox" id="sc_sec_${l}" data-draft-sec="${l}" ${secs[l] ? 'checked' : ''} ${!secs[l] && own.length === s.levels.length - 1 ? 'disabled' : ''}> ${esc(name(l))}</label>`).join('')}
+      <p class="muted">${esc(t('Tick only the sections that differ. The others use the common timings.'))}</p></fieldset>`;
+  if (!own.length) return h;
+  const bad = TM.incomplete(s);
+  return h + (bad.length ? `<p class="msg warn">${esc(t('Some start or end times are missing or wrong. The app needs them to see when a teacher is in two sections at once:'))} ${esc(bad.map((x) => `${x.g || t('Common timings')}, ${dayName(s.workingDays[x.d])}`).join('; '))}</p>` : '') + `<div class="row" data-help="school.sections">
+      <label>${esc(t('Section'))}<select id="sc_tsec" data-draft-tsec>
+        ${TM.groups(s).map((x) => `<option value="${x.g}" ${S.timeSec === x.g ? 'selected' : ''}>${esc(x.g ? name(x.g) : `${t('Common timings')} (${groupLabel(x)})`)}</option>`).join('')}
+      </select></label>
+      ${S.timeSec ? `<label>${esc(t('Periods per day'))} – ${S.timeSec}<input type="number" id="sc_secper" data-draft-secper min="1" max="12" value="${draftPeriods()}"></label>
+      <label>${esc(t('Lunch break after period'))} – ${S.timeSec}<input type="number" id="sc_seclunch" data-draft-seclunch min="1" max="12" value="${esc(secs[S.timeSec].lunchAfter)}"></label>` : ''}
+    </div>`;
+}
 VIEWS.school = () => {
   const s = S.draft;
   const first = !D.school;
-  const P = +s.periodsPerDay || 1;
+  if (S.timeSec && !TM.groupOf(s, S.timeSec)) S.timeSec = '';
+  const P = draftPeriods(), cur = draftTimes();
   const lv = Object.entries(PR.LEVELS).map(([k, v]) =>
-    `<label class="check"><input type="checkbox" data-draft-level="${k}" ${s.levels.includes(k) ? 'checked' : ''}> ${esc(t(v.label))}</label>`).join('');
+    `<label class="check"><input type="checkbox" id="sc_lv_${k}" data-draft-level="${k}" ${s.levels.includes(k) ? 'checked' : ''}> ${esc(t(v.label))}</label>`).join('');
   const days = [1, 2, 3, 4, 5, 6].map((wd) =>
     `<label class="check"><input type="checkbox" data-draft-day="${wd}" ${s.workingDays.includes(wd) ? 'checked' : ''}> ${esc(dayName(wd))}</label>`).join('');
   const num = (id, key, label, min, max) => `<label>${esc(t(label))}<input type="number" id="${id}" data-draft="${key}" min="${min}" max="${max}" value="${esc(s[key])}"></label>`;
   if (S.timeDay !== 'all' && !s.workingDays.includes(+S.timeDay)) S.timeDay = 'all';
   const tdWd = S.timeDay === 'all' ? null : +S.timeDay;
-  const ownArr = tdWd != null ? (s.dayTimes || {})[tdWd] : null;
-  const arr = tdWd == null ? s.periodTimes : ownArr;
-  const dayPick = `<div class="row">
+  const ownArr = tdWd != null ? (cur.dayTimes || {})[tdWd] : null;
+  const arr = tdWd == null ? cur.periodTimes : ownArr;
+  const dayPick = `<div class="row" data-help="school.daytimes">
       <label>${esc(t('Timings for'))}<select id="sc_tday" data-draft-tday>
         <option value="all" ${tdWd == null ? 'selected' : ''}>${esc(t('Normal days'))}</option>
-        ${s.workingDays.map((wd) => `<option value="${wd}" ${tdWd === wd ? 'selected' : ''}>${esc(dayName(wd))}${(s.dayTimes || {})[wd] ? ' – ' + esc(t('own timings')) : ''}</option>`).join('')}
+        ${s.workingDays.map((wd) => `<option value="${wd}" ${tdWd === wd ? 'selected' : ''}>${esc(dayName(wd))}${(cur.dayTimes || {})[wd] ? ' – ' + esc(t('own timings')) : ''}</option>`).join('')}
       </select></label>
       ${tdWd != null ? `<label class="check"><input type="checkbox" id="sc_tdiff" data-draft-tdiff ${ownArr ? 'checked' : ''}> ${esc(dayName(tdWd))} ${esc(t('has different timings'))}</label>` : ''}
     </div>`;
@@ -319,6 +463,7 @@ VIEWS.school = () => {
   return `<h1>${esc(first ? t('Welcome! Set up your school') : t('School Profile'))}</h1>
   ${first ? `<p class="lead">${esc(t('Start by entering your school details. After saving you can add classes, teachers and subjects. Or try the app first with a ready-made demo school.'))}</p>
     <p><button type="button" class="btn" data-act="loadDemo">🎓 ${esc(t('Try with demo school'))}</button></p>` : ''}
+  ${D.drafts.school ? draftNote('school', t('This form has changes that are not saved yet. They are kept, so you can continue later. Press Save school profile to use them.')) : ''}
   <nav class="card" aria-label="${esc(t('On this page'))}"><strong>${esc(t('On this page'))}:</strong>
     <ol class="row" style="margin:6px 0 0;padding-left:20px;gap:6px 26px">
       <li><button type="button" class="btn small" data-act="jump" data-target="basicH">${esc(t('Basic details'))}</button></li>
@@ -339,7 +484,7 @@ VIEWS.school = () => {
     </fieldset>
     <fieldset><legend>${esc(t('Working days'))}</legend>${days}</fieldset>
     <div class="grid3">
-      <label>${esc(t('Periods per day'))}<input type="number" id="sc_ppd" data-draft-periods min="1" max="12" value="${P}"></label>
+      <label>${esc(t('Periods per day'))}<input type="number" id="sc_ppd" data-draft-periods min="1" max="12" value="${+s.periodsPerDay || 1}"></label>
       ${num('sc_lunch', 'lunchAfter', 'Lunch break after period', 1, 12)}
       ${num('sc_maxsub', 'maxSubsPerDay', 'Max substitutions per teacher per day', 0, 12)}
       ${num('sc_minfree', 'minFreePerDay', 'Minimum free periods per teacher per day', 0, 6)}
@@ -356,8 +501,9 @@ VIEWS.school = () => {
       </ul></details>
     <h2 id="timesH" tabindex="-1">2. ${esc(t('Periods and timings'))}</h2>
     <p class="muted">${esc(t('“Periods per day” is above. Enter when each period starts and ends; the Now page and substitution messages use these times. If a day such as Friday starts earlier or has a longer lunch break, choose that day below and tick “has different timings”.'))}</p>
+    ${sectionPicker(s)}
     ${dayPick}
-    ${arr ? `<details><summary>${esc(t('Fill timings automatically'))}${tdWd != null ? ' – ' + esc(dayName(tdWd)) : ''}</summary>
+    ${arr ? `<details><summary>${esc(t('Fill timings automatically'))}${S.timeSec ? ' – ' + S.timeSec : ''}${tdWd != null ? ' – ' + esc(dayName(tdWd)) : ''}</summary>
       <div class="grid3">
         <label>${esc(t('First period starts at'))}<input type="time" id="ft_start" value="09:30"></label>
         <label>${esc(t('Period length (minutes)'))}<input type="number" id="ft_len" value="45" min="10" max="120"></label>
@@ -367,7 +513,7 @@ VIEWS.school = () => {
       </div>
       <p><button type="button" class="btn" data-act="fillTimes">${esc(t('Fill timings automatically'))}</button></p>
     </details>
-    <div class="tablewrap"><table class="data" style="max-width:520px"><caption class="sr-only">${esc(t('Period timings'))}</caption>
+    <div class="tablewrap"${tdWd != null ? ' data-help="school.daytimes"' : S.timeSec ? ' data-help="school.sections"' : ''}><table class="data" style="max-width:520px"><caption class="sr-only">${esc(t('Period timings'))}${S.timeSec ? ' – ' + S.timeSec : ''}</caption>
       <thead><tr><th scope="col">${esc(t('Period'))}</th><th scope="col">${esc(t('Starts'))}</th><th scope="col">${esc(t('Ends'))}</th></tr></thead><tbody>${times}</tbody></table></div>`
     : `<p class="msg">${esc(dayName(tdWd))} ${esc(t('uses the normal timings.'))}</p>`}
     <p><button type="submit" class="btn primary">${esc(t('Save school profile'))}</button></p>
@@ -403,10 +549,10 @@ function classesSection() {
   return `<section class="card" aria-labelledby="clsH">
     <h2 id="clsH">${esc(t('Classes and divisions'))}</h2>
     <p class="muted">${esc(t('Enter how many divisions (or HSS batches) each standard has and press Create classes. Standard subjects are added automatically; you can change them in Classes & Subjects.'))}</p>
-    ${gen}
+    <div data-keep="divisions">${gen}</div>
     <p><button type="button" class="btn primary" data-act="genClasses">${esc(t('Create classes'))}</button></p>
     <h3>${esc(t('Add one class'))}</h3>
-    <div class="row">
+    <div class="row" data-keep="newClass">
       <label>${esc(t('Class name'))}<input id="nc_name" placeholder="e.g. 8 D"></label>
       <label>${esc(t('Section'))}<select id="nc_level">${Object.keys(PR.LEVELS).map((k) => `<option value="${k}">${esc(k)}</option>`).join('')}</select></label>
       <label>${esc(t('Stream (HSS only)'))}<select id="nc_stream"><option value="">—</option>${Object.entries(PR.STREAMS).map(([k, v]) => `<option value="${k}">${esc(t(v.label))}</option>`).join('')}</select></label>
@@ -444,7 +590,7 @@ function specialDaysSection() {
   return `<section class="card" aria-labelledby="spH">
     <h2 id="spH">📆 ${esc(t('Special days'))}</h2>
     <p class="muted">${esc(t('For example: a Saturday with classes following Monday’s timetable (after rain holidays), or a working day declared a holiday. Substitutions, the Now page and the dashboard use this automatically.'))}</p>
-    <div class="row">
+    <div class="row" data-keep="special">
       <label>${esc(t('Date'))}<input type="date" id="sd_date"></label>
       <label>${esc(t('What happens'))}<select id="sd_type"><option value="follow">${esc(t('Classes, following the timetable of'))}…</option><option value="holiday">${esc(t('Holiday – no classes'))}</option></select></label>
       <label>${esc(t('Timetable of'))}<select id="sd_follow">${[...Array(nDays()).keys()].map((d) => `<option value="${d}">${esc(sDay(d))}</option>`).join('')}</select></label>
@@ -463,6 +609,7 @@ ACTIONS.addSpecial = () => {
   const ds = $('#sd_date').value;
   if (!ds) { announce(t('Choose a date first.')); $('#sd_date').focus(); return; }
   setSpecialDay(ds, $('#sd_type').value, $('#sd_follow').value, $('#sd_note').value.trim());
+  clearForm('special');
   render(false);
   announce(`${fmtDate(ds)}: ${specialLabel(D.specialDays[ds])}.`);
 };
@@ -475,17 +622,18 @@ ACTIONS.delSpecial = (el) => {
 };
 
 function resizeTimetable(oldS, newS) {
-  const D0 = oldS.workingDays.length, P0 = oldS.periodsPerDay, D1 = newS.workingDays.length, P1 = newS.periodsPerDay;
-  if (D0 === D1 && P0 === P1) return;
+  const D1 = newS.workingDays.length, P1 = TM.gridPeriods(newS);
+  const per = (s, c) => TM.periodsOf(s, levelOf(c));
+  if (oldS.workingDays.length === D1 && TM.gridPeriods(oldS) === P1 && D.classes.every((c) => per(oldS, c.id) === per(newS, c.id))) return;
   for (const c of Object.keys(D.timetable.cells)) {
     const g = D.timetable.cells[c];
     const ng = [];
-    for (let d = 0; d < D1; d++) { const row = []; for (let p = 0; p < P1; p++) row.push((g[d] && g[d][p]) || null); ng.push(row); }
+    for (let d = 0; d < D1; d++) { const row = []; for (let p = 0; p < P1; p++) row.push((p < per(newS, c) && g[d] && g[d][p]) || null); ng.push(row); }
     D.timetable.cells[c] = ng;
   }
   for (const k of Object.keys(D.timetable.locked)) {
-    const [, d, p] = k.split('|');
-    if (+d >= D1 || +p >= P1) delete D.timetable.locked[k];
+    const [c, d, p] = k.split('|');
+    if (+d >= D1 || +p >= per(newS, c)) delete D.timetable.locked[k];
   }
 }
 
@@ -497,17 +645,17 @@ ACTIONS.saveSchool = () => {
   if (!s.workingDays.length) { announce(t('Choose at least one working day.')); return; }
   s.workingDays.sort((a, b) => a - b);
   ['lunchAfter', 'maxSubsPerDay', 'fairnessDays', 'defaultMaxWeek', 'seniorMaxWeek'].forEach((k) => (s[k] = +s[k] || 0));
-  s.periodTimes = s.periodTimes.slice(0, s.periodsPerDay);
-  s.dayTimes = s.dayTimes || {};
-  for (const wd of Object.keys(s.dayTimes)) {
-    if (!s.workingDays.includes(+wd)) delete s.dayTimes[wd];
-    else s.dayTimes[wd] = s.dayTimes[wd].slice(0, s.periodsPerDay);
-  }
+  TM.tidy(s);
+  S.secOpen = false;
   const first = !D.school;
   if (!first) resizeTimetable(D.school, s);
   D.school = clone(s);
+  delete D.drafts.school;
   save();
-  announce(t('Saved.') + (first ? ' ' + t('Now add your classes below.') : ''));
+  const clash = !first && hasSections() ? SamayamSolver.findClashes(D).list.length : 0;
+  announce(t('Saved.') + (first ? ' ' + t('Now add your classes below.') : '')
+    + (hasSections() && TM.incomplete(D.school).length ? ' ' + t('Some period times are still missing.') : '')
+    + (clash ? ` ${t('With these timings the timetable has clashes')}: ${clash}. ${t('Generate the timetable again.')}` : ''));
   S.draft = clone(D.school);
   render(false);
   if (first) { const h = $('#clsH'); if (h) { h.tabIndex = -1; h.focus(); } }
@@ -523,9 +671,9 @@ ACTIONS.fillTimes = () => {
   const toStr = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
   let cur = toMin($('#ft_start').value || '09:30');
   const len = +$('#ft_len').value || 45, sbA = +$('#ft_sbafter').value, sb = +$('#ft_sb').value || 0, lunch = +$('#ft_lunch').value || 0;
-  const s = S.draft;
+  const s = draftTimes();
   const arr = [];
-  for (let p = 0; p < s.periodsPerDay; p++) {
+  for (let p = 0; p < draftPeriods(); p++) {
     arr.push({ start: toStr(cur), end: toStr(cur + len) });
     cur += len;
     if (p + 1 === sbA) cur += sb;
@@ -533,6 +681,7 @@ ACTIONS.fillTimes = () => {
   }
   if (S.timeDay === 'all') s.periodTimes = arr;
   else { s.dayTimes = s.dayTimes || {}; s.dayTimes[S.timeDay] = arr; }
+  keepSchoolDraft();
   render(false);
   announce(t('Timings filled. Check them and press Save school profile.'));
 };
@@ -558,6 +707,7 @@ ACTIONS.genClasses = () => {
       }
     }
   }
+  clearForm('divisions');
   save();
   render(false);
   announce(created ? `${created} ${t('classes created with standard subjects.')}` : t('No new classes. To remove a class use its Delete button.'));
@@ -572,6 +722,7 @@ ACTIONS.addClass = () => {
   const c = { id: PR.uid('c'), name, level, std: '', stream, classTeacherId: null };
   D.classes.push(c);
   if ($('#nc_plan').checked) PR.applyPlanToClass(D, c);
+  clearForm('newClass');
   save();
   render(false);
   announce(`${name} ${t('added.')}`);
@@ -655,7 +806,7 @@ VIEWS.teachers = () => {
       <button type="button" class="btn primary" data-act="impTeachers">${esc(t('Import teachers from Excel'))}</button>
     </div>
   </div>
-  <form class="card" data-submit="addTeacher" aria-labelledby="atH">
+  <form class="card" data-submit="addTeacher" data-keep="teacher" aria-labelledby="atH">
     <h2 id="atH">${esc(t('Add teacher'))}</h2>
     <div class="grid3">
       <label>${esc(t('Name'))}<input id="nt_name" required autocomplete="off"></label>
@@ -695,6 +846,7 @@ ACTIONS.addTeacher = () => {
     unavailable: []
   };
   D.teachers.push(x);
+  clearForm('teacher');
   save();
   render(false);
   announce(`${name} ${t('added.')}`);
@@ -704,9 +856,9 @@ ACTIONS.addTeacher = () => {
 ACTIONS.editTeacher = async (el) => {
   const x = tch(el.dataset.id);
   if (!x) return;
-  const P = nPer(), Dn = nDays();
+  const P = D.school.periodsPerDay, Dn = nDays(); // the boxes follow the common timings
   let grid = `<table class="data unavail"><caption>${esc(t('Not available at these times'))}</caption><thead><tr><th scope="col">${esc(t('Day'))}</th>`;
-  for (let p = 0; p < P; p++) grid += `<th scope="col">P${p + 1}</th>`;
+  for (let p = 0; p < P; p++) grid += `<th scope="col">P${p + 1}${hasSections() ? `<br><small>${esc(pTime(p))}</small>` : ''}</th>`;
   grid += '</tr></thead><tbody>';
   for (let d = 0; d < Dn; d++) {
     grid += `<tr><th scope="row">${esc(sDay(d))}</th>`;
@@ -719,7 +871,7 @@ ACTIONS.editTeacher = async (el) => {
       <label>${esc(t('Short name'))}<input name="short" maxlength="6" value="${esc(x.short)}"></label>
       <label>${esc(t('Phone'))}<input name="phone" value="${esc(x.phone)}"></label>
       <label>${esc(t('Max periods/week'))}<input name="max" type="number" min="0" max="60" value="${esc(x.maxPerWeek)}"></label>
-      <label>${esc(t('Max periods/day'))}<input name="maxday" type="number" min="1" max="12" value="${esc(x.maxPerDay || P)}"></label>
+      <label>${esc(t('Max periods/day'))}<input name="maxday" type="number" min="1" max="12" value="${esc(x.maxPerDay || nPer())}"></label>
       <label>${esc(t('Minimum free periods per day'))}<input name="minfree" type="number" min="0" max="6" value="${esc(x.minFree ?? '')}" placeholder="${esc(t('school default'))} (${D.school.minFreePerDay || 0})"></label>
       <label class="check"><input type="checkbox" name="senior" ${x.senior ? 'checked' : ''}> ${esc(t('Senior teacher / HM'))}</label>
     </div>
@@ -727,7 +879,7 @@ ACTIONS.editTeacher = async (el) => {
       ${[...Array(Dn).keys()].map((d) => { const off = [...Array(P).keys()].every((p) => (x.unavailable || []).includes(d + '-' + p)); return `<label class="check"><input type="checkbox" name="wday" value="${d}" ${off ? '' : 'checked'}> ${esc(sDay(d))}</label>`; }).join('')}
     </fieldset>
     <fieldset><legend>${esc(t('Subjects'))}</legend>${subjectChecks('subj', x.subjects || [], 'ets')}</fieldset>
-    <p class="muted">${esc(t('Tick periods when this teacher is never available (for example part-time days or other duties). The generator will not use them.'))}</p>
+    <p class="muted">${esc(t('Tick periods when this teacher is never available (for example part-time days or other duties). The generator will not use them.'))}${hasSections() ? ' ' + esc(t('The boxes show the common timings. In other sections the periods at the same time are avoided.')) : ''}</p>
     <div class="tablewrap">${grid}</div>`;
   const wasOff = [...Array(Dn).keys()].map((d) => [...Array(P).keys()].every((p) => (x.unavailable || []).includes(d + '-' + p)));
   const fd = await modal({ title: `${t('Edit')}: ${x.name}`, body, help: 'teachers.edit' });
@@ -736,7 +888,7 @@ ACTIONS.editTeacher = async (el) => {
   x.short = uniqueShort(String(fd.get('short') || x.short).trim(), x.id);
   x.phone = String(fd.get('phone') || '').trim();
   x.maxPerWeek = +fd.get('max') || 0;
-  x.maxPerDay = +fd.get('maxday') || P;
+  x.maxPerDay = +fd.get('maxday') || nPer();
   x.senior = !!fd.get('senior');
   x.subjects = fd.getAll('subj');
   const mf = String(fd.get('minfree') ?? '').trim();
@@ -758,6 +910,7 @@ ACTIONS.delTeacher = async (el) => {
   D.teachers = D.teachers.filter((y) => y.id !== x.id);
   D.lessons.forEach((l) => (l.teacherIds = (l.teacherIds || []).filter((id) => id !== x.id)));
   D.classes.forEach((c) => c.classTeacherId === x.id && (c.classTeacherId = null));
+  SamayamExam.forgetTeacher(D.exams, x.id);
   save();
   render(false);
   announce(`${x.name} ${t('deleted.')}`);
@@ -769,18 +922,19 @@ ACTIONS.teacherTT = (el) => setView('timetable', { mode: 'teacher', target: el.d
 // CLASSES & SUBJECTS (allocation)
 // ======================================================================
 VIEWS.allocation = () => {
-  const N = nDays() * nPer();
   const list = classesSorted();
   if (!list.length) return `<h1>${esc(t('Classes & Subjects'))}</h1><p class="msg">${esc(t('No classes yet. Add classes in School Profile.'))}</p><button class="btn primary" data-nav="school">${esc(t('School Profile'))}</button>`;
   if (!S.alClass || !cls(S.alClass)) S.alClass = list[0].id;
   const c = cls(S.alClass);
+  const N = clWeek(c.id);
   const ls = lessonsOfClass(c.id);
   const total = ls.reduce((a, l) => a + (+l.perWeek || 0), 0);
   const summary = list.map((k) => {
     const kl = lessonsOfClass(k.id);
     const tot = kl.reduce((a, l) => a + (+l.perWeek || 0), 0);
     const miss = kl.filter((l) => !(l.teacherIds || []).filter(Boolean).length).length;
-    const st = tot !== N ? `<span class="badge ${tot > N ? 'err' : 'warn'}">${tot}/${N}</span>` : `<span class="badge ok">${tot}/${N}</span>`;
+    const kN = clWeek(k.id);
+    const st = `<span class="badge ${tot === kN ? 'ok' : tot > kN ? 'err' : 'warn'}">${tot}/${kN}</span>`;
     return `<tr><th scope="row"><button type="button" class="btn small" data-act="alPick" data-id="${k.id}" ${k.id === c.id ? 'aria-current="true"' : ''}>${esc(k.name)}</button></th>
       <td>${st}</td><td>${miss ? `<span class="badge warn">${miss} ${esc(t('without teacher'))}</span>` : `<span class="badge ok">${esc(t('All assigned'))}</span>`}</td></tr>`;
   }).join('');
@@ -810,7 +964,7 @@ VIEWS.allocation = () => {
       <td>${D.lessons.filter((l) => l.subjectId === s.id).length}</td>
       <td><button type="button" class="btn small danger" data-act="delSubject" data-id="${s.id}" aria-label="${esc(t('Delete'))} ${esc(s.name)}">${esc(t('Delete'))}</button></td></tr>`).join('');
   return `<h1>${esc(t('Classes & Subjects'))}</h1>
-  <p class="lead">${esc(t('Decide which subjects each class has, how many periods per week, and who teaches them. Each class should fill exactly'))} ${N} ${esc(t('periods per week'))} (${nDays()} × ${nPer()}).</p>
+  <p class="lead">${esc(t('Decide which subjects each class has, how many periods per week, and who teaches them. Each class should fill exactly'))} ${N} ${esc(t('periods per week'))} (${nDays()} × ${clPer(c.id)}).</p>
   <div class="toolbar" data-help="alloc.auto">
     <button type="button" class="btn primary" data-act="autoAssign">${esc(t('Auto-assign teachers'))}</button>
     <span class="muted">${esc(t('Fills only empty teacher slots, using qualified teachers with the lowest workload.'))}</span>
@@ -838,7 +992,7 @@ VIEWS.allocation = () => {
   ${combinedSection()}
   <section class="card" aria-labelledby="sbH">
     <h2 id="sbH">${esc(t('All subjects'))}</h2>
-    <div class="row" style="margin-bottom:12px">
+    <div class="row" style="margin-bottom:12px" data-keep="newSubject">
       <label>${esc(t('New subject name'))}<input id="ns_name"></label>
       <label>${esc(t('Short name'))}<input id="ns_short" maxlength="6" style="width:100px"></label>
       <button type="button" class="btn" data-act="addSubject">${esc(t('Add subject'))}</button>
@@ -910,7 +1064,6 @@ function stdGroups() {
 function stdGridSection() {
   const groups = stdGroups();
   if (!groups.length) return '';
-  const N = nDays() * nPer();
   const used = new Set(D.lessons.map((l) => l.subjectId));
   const subjects = sortByName(D.subjects).sort((a, b) => (used.has(b.id) ? 1 : 0) - (used.has(a.id) ? 1 : 0));
   const val = (c, sid) => { const l = lessonsOfClass(c.id).find((x) => x.subjectId === sid); return l ? +l.perWeek : 0; };
@@ -919,7 +1072,7 @@ function stdGridSection() {
     const differs = g.classes.some((c) => val(c, s.id) !== v);
     return `<td><input type="number" min="0" max="40" style="width:64px" id="sp_${gi}_${s.id}" data-change="stdPw" data-g="${gi}" data-s="${s.id}" value="${v}" aria-label="${esc(s.name)}, ${esc(g.label)}, ${esc(t('periods per week'))}${differs ? ', ' + esc(t('divisions differ')) : ''}">${differs ? ' <span class="badge warn" title="' + esc(t('divisions differ')) + '">≠</span>' : ''}</td>`;
   }).join('')}</tr>`).join('');
-  const totals = groups.map((g) => { const tot = lessonsOfClass(g.classes[0].id).reduce((a, l) => a + (+l.perWeek || 0), 0); return `<td><span class="badge ${tot === N ? 'ok' : tot > N ? 'err' : 'warn'}">${tot}/${N}</span></td>`; }).join('');
+  const totals = groups.map((g) => { const N = clWeek(g.classes[0].id); const tot = lessonsOfClass(g.classes[0].id).reduce((a, l) => a + (+l.perWeek || 0), 0); return `<td><span class="badge ${tot === N ? 'ok' : tot > N ? 'err' : 'warn'}">${tot}/${N}</span></td>`; }).join('');
   return `<section class="card" aria-labelledby="sgH">
     <h2 id="sgH">${esc(t('Periods per week by standard'))}</h2>
     <p class="muted">${esc(t('Subjects can have different periods in different standards, for example Social Science 4 in Std 8 and 5 in Std 9. A number here changes every division of that standard. 0 removes the subject from that standard.'))}</p>
@@ -951,7 +1104,7 @@ CHANGES.stdPw = (el) => {
   save();
   render(false);
   const tot = lessonsOfClass(g.classes[0].id).reduce((a, l) => a + (+l.perWeek || 0), 0);
-  announce(`${subjName(sid)}, ${g.label}: ${n}. ${t('Total')} ${tot} / ${nDays() * nPer()}.`);
+  announce(`${subjName(sid)}, ${g.label}: ${n}. ${t('Total')} ${tot} / ${clWeek(g.classes[0].id)}.`);
 };
 
 // ---------- combined periods (language groups across divisions) ----------
@@ -979,8 +1132,8 @@ function combinedSection() {
     <p class="muted">${esc(t('Use this when divisions meet together and are regrouped, for example 6A, 6B and 6C have Language at the same time: Malayalam students with one teacher, Arabic with another, Urdu with a third. The period is placed at the same time in all chosen classes, and every chosen teacher is busy then.'))}</p>
     ${rows ? `<div class="tablewrap"><table class="data"><thead><tr><th scope="col">${esc(t('Subject'))}</th><th scope="col">${esc(t('Classes'))}</th><th scope="col">${esc(t('Teachers'))}</th><th scope="col">${esc(t('Periods/week'))}</th><th scope="col">${esc(t('Actions'))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
     <details ${list.length ? '' : 'open'}><summary><strong>${esc(t('Create a combined period'))}</strong></summary>
-      ${combinedForm({ subjectId: sl ? sl.id : (D.subjects[0] || {}).id, classIds: [], teacherIds: [], perWeek: 3, maxPerDay: 1 }, 'cb_')}
-      <label class="check"><input type="checkbox" id="cb_replace" checked> ${esc(t('Remove the separate period of this subject from these classes'))}</label>
+      <div data-keep="combined">${combinedForm({ subjectId: sl ? sl.id : (D.subjects[0] || {}).id, classIds: [], teacherIds: [], perWeek: 3, maxPerDay: 1 }, 'cb_')}
+      <label class="check"><input type="checkbox" id="cb_replace" checked> ${esc(t('Remove the separate period of this subject from these classes'))}</label></div>
       <p><button type="button" class="btn primary" data-act="addCombined">${esc(t('Create combined period'))}</button></p>
     </details>
   </section>`;
@@ -1001,6 +1154,7 @@ ACTIONS.addCombined = () => {
   if (err) { announce(err); return; }
   o.replace = $('#cb_replace').checked;
   PR.combineLessons(D, o);
+  clearForm('combined');
   save();
   render(false);
   announce(`${t('Combined period created for')} ${groupName(o.classIds)}: ${subjName(o.subjectId)}, ${o.perWeek} ${t('periods per week')}.`);
@@ -1071,6 +1225,7 @@ ACTIONS.addSubject = () => {
   if (!name) { announce(t('Enter a subject name.')); $('#ns_name').focus(); return; }
   if (D.subjects.some((s) => s.name.toLowerCase() === name.toLowerCase())) { announce(t('This subject already exists.')); return; }
   PR.ensureSubject(D, name, $('#ns_short').value.trim() || PR.initials(name));
+  clearForm('newSubject');
   save();
   render(false);
   announce(`${name} ${t('added.')}`);
@@ -1102,6 +1257,7 @@ VIEWS.settings = () => {
   const opt = (v, cur, label) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
   const keys = [
     ['Alt + 1 … 9, 0', t('Go to a section of the menu')],
+    ['Alt + E', t('Exam Duty')],
     ['Arrow keys', t('Move between periods in the timetable grid')],
     ['Enter', t('Change the selected period')],
     ['Space', t('Pick a period, then Space on another period to swap them')],

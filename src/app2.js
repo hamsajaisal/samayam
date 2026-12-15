@@ -35,15 +35,20 @@ function teacherConflicts(lid, d, p, exceptClassId) {
   const l = les(lid);
   if (!l) return [];
   const out = [];
+  const level = levelOf(lcIds(l)[0]);
+  if (isCombined(l) && !TM.sameTime(D.school, d, lcIds(l).map(levelOf), p)) out.push(t('These classes do not have this period at the same time'));
   for (const tid of l.teacherIds || []) {
     const seen = new Set();
     for (const c of D.classes) {
       if (c.id === exceptClassId) continue;
-      const o = les(cellOf(c.id, d, p));
-      if (o && o.id !== lid && !seen.has(o.id) && (o.teacherIds || []).includes(tid)) { seen.add(o.id); out.push(`${tName(tid)} ${t('is in')} ${groupName(lcIds(o))}`); }
+      for (let q = 0; q < clPer(c.id); q++) {
+        if (!TM.overlap(D.school, d, level, p, c.level, q)) continue;
+        const o = les(cellOf(c.id, d, q));
+        if (o && o.id !== lid && !seen.has(o.id) && (o.teacherIds || []).includes(tid)) { seen.add(o.id); out.push(`${tName(tid)} ${t('is in')} ${groupName(lcIds(o))}${hasSections() ? ` (${pTime(q, d, c.level)})` : ''}`); }
+      }
     }
     const x = tch(tid);
-    if (x && (x.unavailable || []).includes(d + '-' + p)) out.push(`${x.name} ${t('is marked not available then')}`);
+    if (x && TM.unavailable(D.school, x, d, level, p)) out.push(`${x.name} ${t('is marked not available then')}`);
   }
   // a combined period also replaces what the other joined classes have then
   for (const cid of lcIds(l)) {
@@ -100,7 +105,21 @@ function ttCell(mode, target, d, p) {
       const l = les(cellOf(c.id, d, p));
       if (l && (l.teacherIds || []).includes(target) && !hits.some((h) => h.l.id === l.id)) hits.push({ c, l });
     }
-    if (!hits.length) return { empty: true, s: '', tt: '', sr: t('Free') };
+    // A teacher of sections with different timings: each lesson shows its time.
+    const mixed = teacherLevel(target) === null;
+    if (!hits.length) return { empty: true, s: '', tt: '', sr: mixed ? t('No class') : t('Free') };
+    if (mixed) {
+      const at = (h) => pTime(p, d, h.c.level);
+      hits.sort((a, b) => (at(a) < at(b) ? -1 : 1));
+      return {
+        hue: hueOf(hits[0].l.subjectId),
+        s: hits.map((h) => groupName(lcIds(h.l))).join(', '),
+        tt: hits.map((h) => `${(subj(h.l.subjectId) || {}).short || '?'} ${at(h)}`).join(', '),
+        sr: hits.map((h) => `${at(h)}: ${groupName(lcIds(h.l))}, ${subjName(h.l.subjectId)}`).join('; '),
+        combined: hits.some((h) => isCombined(h.l)),
+        classId: hits[0].c.id
+      };
+    }
     return {
       hue: hueOf(hits[0].l.subjectId),
       s: hits.map((h) => groupName(lcIds(h.l))).join(', '),
@@ -122,23 +141,33 @@ function ttCell(mode, target, d, p) {
   };
 }
 
-function ttGridHtml(mode, target, clashKeys) {
-  const Dn = nDays(), P = nPer();
+// Columns and timings of one grid
+const ttLevel = (mode, target) => (mode === 'class' ? levelOf(target) : teacherLevel(target));
+function ttPer(mode, target) {
+  const level = ttLevel(mode, target);
+  return level === null ? nPer() : TM.periodsOf(D.school, level);
+}
+function ttGridHtml(mode, target, clashes) {
+  const Dn = nDays(), P = ttPer(mode, target), level = ttLevel(mode, target);
+  if (S.tt.focus.p >= P) S.tt.focus.p = P - 1;
+  if (S.tt.focus.d >= Dn) S.tt.focus.d = Dn - 1;
+  // by real time, a teacher can clash in two different period numbers
+  const timeClash = (d, p) => mode === 'teacher' && hasSections() && clashes.list.some((x) => x.teacherId === target && x.d === d && (x.p === p || x.p2 === p));
   const label = mode === 'teacher' ? tName(target) : (cls(target) || {}).name;
   let h = `<div class="tablewrap"><table class="tt" data-help="tt.grid" role="grid" aria-label="${esc(t('Timetable'))} ${esc(label)}" aria-describedby="ttHelp">
     <thead><tr><th scope="col">${esc(t('Day'))}</th>`;
-  for (let p = 0; p < P; p++) h += `<th scope="col">${esc(t('Period'))} ${p + 1}<small>${esc(pTime(p))}</small></th>`;
+  for (let p = 0; p < P; p++) h += `<th scope="col">${esc(t('Period'))} ${p + 1}<small>${esc(pTime(p, null, level))}</small></th>`;
   h += '</tr></thead><tbody>';
   for (let d = 0; d < Dn; d++) {
-    h += `<tr><th scope="row">${esc(sDay(d))}${hasOwnTimes(d) ? `<small>${esc(t("own timings"))}: ${esc(pTime(0, d))}</small>` : ""}</th>`;
+    h += `<tr><th scope="row">${esc(sDay(d))}${hasOwnTimes(d, level) ? `<small>${esc(t("own timings"))}: ${esc(pTime(0, d, level))}</small>` : ""}</th>`;
     for (let p = 0; p < P; p++) {
       const c = ttCell(mode, target, d, p);
       const locked = mode === 'class' && D.timetable.locked[`${target}|${d}|${p}`];
-      const clash = c.clash || (mode === 'class' && clashKeys.has(`${target}|${d}|${p}`));
+      const clash = c.clash || timeClash(d, p) || (mode === 'class' && clashes.cellKeys.has(`${target}|${d}|${p}`));
       const picked = S.tt.picked && S.tt.picked.d === d && S.tt.picked.p === p && mode === 'class';
       const focus = S.tt.focus.d === d && S.tt.focus.p === p;
       const cl = [c.empty ? 'empty' : '', clash ? 'clash' : '', picked ? 'picked' : ''].join(' ').trim();
-      const sr = (hasOwnTimes(d) ? pTime(p, d) + ': ' : '') + c.sr + (locked ? '. ' + t('Locked') : '') + (clash && !c.clash ? '. ' + t('Clash: teacher has another class') : '') + (picked ? '. ' + t('Picked') : '');
+      const sr = (hasOwnTimes(d, level) ? pTime(p, d, level) + ': ' : '') + c.sr + (locked ? '. ' + t('Locked') : '') + (clash && !c.clash ? '. ' + t('Clash: teacher has another class') : '') + (picked ? '. ' + t('Picked') : '');
       h += `<td role="gridcell" id="cell_${d}_${p}" data-cell="${d}|${p}" tabindex="${focus ? 0 : -1}" class="${cl}" ${c.empty ? '' : `style="--h:${c.hue}"`} ${mode === 'class' ? 'draggable="true"' : ''}>
         <span class="sr-only">${esc(sr)}</span><span aria-hidden="true"><span class="s">${esc(c.s)}</span><span class="t">${esc(c.tt)}</span>
         <span class="icons">${c.combined ? '🔗' : ''}${locked ? '🔒' : ''}${clash ? '⚠️' : ''}</span></span></td>`;
@@ -149,13 +178,14 @@ function ttGridHtml(mode, target, clashKeys) {
 }
 
 function ttListHtml(mode, target) {
+  const P = ttPer(mode, target), level = ttLevel(mode, target);
   let h = '';
   for (let d = 0; d < nDays(); d++) {
     h += `<h3>${esc(sDay(d))}</h3><ul class="list-plain">`;
-    for (let p = 0; p < nPer(); p++) {
+    for (let p = 0; p < P; p++) {
       const c = ttCell(mode, target, d, p);
       const locked = mode === 'class' && D.timetable.locked[`${target}|${d}|${p}`];
-      h += `<li>${esc(periodLabel(p, true, d))}: <strong>${esc(c.sr)}</strong>${locked ? ' – ' + esc(t('Locked')) : ''}
+      h += `<li>${esc(periodLabel(p, true, d, level))}: <strong>${esc(c.sr)}</strong>${locked ? ' – ' + esc(t('Locked')) : ''}
         ${mode === 'class' ? ` <button type="button" class="btn small" id="le_${d}_${p}" data-act="ttEditBtn" data-d="${d}" data-p="${p}" aria-label="${esc(t('Change'))} ${esc(sDay(d))} ${esc(periodLabel(p, false))}">${esc(t('Change'))}</button>` : ''}</li>`;
     }
     h += '</ul>';
@@ -179,8 +209,8 @@ VIEWS.timetable = () => {
       : `<p class="msg ok">✓ ${esc(t('Timetable generated. All periods placed without clashes.'))} (${g.ms} ms)</p>`;
   }
   const clashMsg = clashes.list.length || clashes.unavailable.length
-    ? `<div class="msg err"><strong>${clashes.list.length + clashes.unavailable.length} ${esc(t('clashes'))}</strong><ul>${clashes.list.slice(0, 12).map((x) => `<li>${esc(tName(x.teacherId))}: ${esc(sDay(x.d))} ${esc(periodLabel(x.p, false))} – ${esc(x.classIds.map((c) => (cls(c) || {}).name).join(', '))}</li>`).join('')}
-       ${clashes.unavailable.slice(0, 6).map((x) => `<li>${esc(tName(x.teacherId))}: ${esc(sDay(x.d))} ${esc(periodLabel(x.p, false))} – ${esc(t('not available'))}</li>`).join('')}</ul></div>` : '';
+    ? `<div class="msg err"><strong>${clashes.list.length + clashes.unavailable.length} ${esc(t('clashes'))}</strong><ul>${clashes.list.slice(0, 12).map((x) => `<li>${esc(tName(x.teacherId))}: ${esc(sDay(x.d))} ${esc(periodLabel(x.p, hasSections(), x.d, x.level))}${x.p2 != null ? ' / ' + esc(periodLabel(x.p2, true, x.d, x.level2)) : ''} – ${esc(x.classIds.map((c) => (cls(c) || {}).name).join(', '))}</li>`).join('')}
+       ${clashes.unavailable.slice(0, 6).map((x) => `<li>${esc(tName(x.teacherId))}: ${esc(sDay(x.d))} ${esc(periodLabel(x.p, hasSections(), x.d, x.level))} – ${esc(t('not available'))}</li>`).join('')}</ul></div>` : '';
   const versions = (D.versions || []).map((v) => `<tr><td>${esc(v.name)}</td><td>${esc(new Date(v.savedAt).toLocaleString())}</td>
       <td><button type="button" class="btn small" data-act="restoreVersion" data-id="${v.id}">${esc(t('Restore'))}</button>
       <button type="button" class="btn small danger" data-act="delVersion" data-id="${v.id}" aria-label="${esc(t('Delete'))} ${esc(v.name)}">${esc(t('Delete'))}</button></td></tr>`).join('');
@@ -209,7 +239,7 @@ VIEWS.timetable = () => {
   <p id="ttHelp" class="muted">${esc(mode === 'class'
     ? t('Arrow keys move between periods. Enter changes a period, Space picks and swaps two periods, L locks, Delete clears, Ctrl+Z undoes. With a mouse you can drag a period onto another to swap.')
     : t('Teacher view is read-only. Press Enter on a period to open that class.'))}</p>
-  ${S.tt.list ? `<div data-help="tt.list">${ttListHtml(mode, target)}</div>` : ttGridHtml(mode, target, clashes.cellKeys)}
+  ${S.tt.list ? `<div data-help="tt.list">${ttListHtml(mode, target)}</div>` : ttGridHtml(mode, target, clashes)}
   <details class="card" data-help="tt.versions"><summary><strong>${esc(t('Saved versions'))}</strong> (${(D.versions || []).length})</summary>
     <div class="row" style="margin:10px 0"><label>${esc(t('Version name'))}<input id="ver_name" placeholder="${esc(t('e.g. Term 1, Exam week'))}"></label>
     <button type="button" class="btn" data-act="saveVersion">${esc(t('Save as version'))}</button></div>
@@ -242,7 +272,7 @@ async function editCell(d, p) {
   }));
   const fd = await modal({
     help: 'tt.edit',
-    title: `${(cls(c) || {}).name}: ${sDay(d)}, ${periodLabel(p, true, d)}`,
+    title: `${(cls(c) || {}).name}: ${sDay(d)}, ${periodLabel(p, true, d, levelOf(c))}`,
     body: `<fieldset class="radio-list"><legend>${esc(t('Choose the subject for this period'))}</legend>${opts.join('')}</fieldset>
       <label class="check"><input type="checkbox" name="lock" ${D.timetable.locked[lockKey] ? 'checked' : ''}> ${esc(t('Lock this period (generator will keep it)'))}</label>`
   });
@@ -285,9 +315,9 @@ async function swapCells(a, b) {
 
 function gridKey(e, td) {
   const [d, p] = td.dataset.cell.split('|').map(Number);
-  const Dn = nDays(), P = nPer();
-  let nd = d, np = p;
   const mode = S.tt.mode;
+  const Dn = nDays(), P = ttPer(mode, S.tt.target);
+  let nd = d, np = p;
   switch (e.key) {
     case 'ArrowRight': np = Math.min(P - 1, p + 1); break;
     case 'ArrowLeft': np = Math.max(0, p - 1); break;
@@ -371,6 +401,8 @@ function precheckText(m) {
     case 'maxDayTooLow': return `${m.cls} – ${m.subject}: ${t('“Max/day” is too low to fit all periods in the week.')}`;
     case 'teacherImpossible': return `${m.teacher}: ${m.load} ${t('periods but only')} ${m.avail} ${t('possible slots.')}`;
     case 'teacherOver': return `${m.teacher}: ${m.load} ${t('periods, above the limit of')} ${m.max}.`;
+    case 'combinedTimes': return `${m.cls} – ${m.subject}: ${t('the combined classes have the same period times only in')} ${m.avail} ${t('periods a week, but')} ${m.load} ${t('are planned. Their sections have different timings.')}`;
+    case 'timesMissing': return t('Some start or end times are missing in School Profile. There the period numbers are compared instead of the time.');
     default: return m.key;
   }
 }
@@ -459,12 +491,13 @@ function schoolHeader(sub) {
   return `<h1>${esc(D.school.name)}${D.school.place ? ', ' + esc(D.school.place) : ''}</h1><p class="sub">${esc(sub)}</p>`;
 }
 function ttTablePrint(mode, target) {
+  const P = ttPer(mode, target), level = ttLevel(mode, target);
   let h = `<table><thead><tr><th>${esc(t('Day'))}</th>`;
-  for (let p = 0; p < nPer(); p++) h += `<th>${p + 1}<br><small>${esc(pTime(p))}</small></th>`;
+  for (let p = 0; p < P; p++) h += `<th>${p + 1}<br><small>${esc(pTime(p, null, level))}</small></th>`;
   h += '</tr></thead><tbody>';
   for (let d = 0; d < nDays(); d++) {
-    h += `<tr><th>${esc(sDay(d))}${hasOwnTimes(d) ? `<br><small>${[...Array(nPer()).keys()].map((q) => esc(pTime(q, d))).join("<br>")}</small>` : ""}</th>`;
-    for (let p = 0; p < nPer(); p++) {
+    h += `<tr><th>${esc(sDay(d))}${hasOwnTimes(d, level) ? `<br><small>${[...Array(P).keys()].map((q) => esc(pTime(q, d, level))).join("<br>")}</small>` : ""}</th>`;
+    for (let p = 0; p < P; p++) {
       if (mode === 'teacher') {
         const c = ttCell('teacher', target, d, p);
         h += `<td>${c.empty ? '' : `<b>${esc(c.s)}</b><br><small>${esc(c.tt)}</small>`}</td>`;
@@ -480,18 +513,24 @@ function ttTablePrint(mode, target) {
 function masterPrint() {
   let h = '';
   for (let d = 0; d < nDays(); d++) {
-    h += `<div class="page">${schoolHeader(t('Master timetable') + ' – ' + sDay(d))}<table><thead><tr><th>${esc(t('Class'))}</th>`;
-    for (let p = 0; p < nPer(); p++) h += `<th>${p + 1}<br><small>${esc(pTime(p, d))}</small></th>`;
+    h += `<div class="page">${schoolHeader(t('Master timetable') + ' – ' + sDay(d))}`;
+    for (const x of TM.groups(D.school)) { // one table for each set of timings
+    const list = classesSorted().filter((c) => TM.groupOf(D.school, c.level) === x.g), P = TM.periodsOf(D.school, x.g);
+    if (!list.length) continue;
+    h += `${hasSections() ? `<h2>${esc(groupLabel(x))}</h2>` : ''}<table><thead><tr><th>${esc(t('Class'))}</th>`;
+    for (let p = 0; p < P; p++) h += `<th>${p + 1}<br><small>${esc(pTime(p, d, x.g))}</small></th>`;
     h += '</tr></thead><tbody>';
-    for (const c of classesSorted()) {
+    for (const c of list) {
       h += `<tr><th>${esc(c.name)}</th>`;
-      for (let p = 0; p < nPer(); p++) {
+      for (let p = 0; p < P; p++) {
         const l = les(cellOf(c.id, d, p));
         h += `<td>${l ? `${esc((subj(l.subjectId) || {}).short)}<br><small>${esc(tShorts(l.teacherIds))}</small>` : ''}</td>`;
       }
       h += '</tr>';
     }
-    h += '</tbody></table></div>';
+    h += '</tbody></table>';
+    }
+    h += '</div>';
   }
   return h;
 }
@@ -517,14 +556,14 @@ ACTIONS.pdfTT = async (el) => {
 };
 
 // ---------- Excel ----------
-const xlHeader = () => ['Day'].concat([...Array(nPer()).keys()].map((p) => `P${p + 1}${pTime(p) ? ' ' + pTime(p) : ''}`));
+const xlHeader = (P, level) => ['Day'].concat([...Array(P).keys()].map((p) => `P${p + 1}${pTime(p, null, level) ? ' ' + pTime(p, null, level) : ''}`));
 function timetableSheets() {
   const sheets = [];
   for (const c of classesSorted()) {
-    const rows = [xlHeader()];
+    const rows = [xlHeader(clPer(c.id), c.level)];
     for (let d = 0; d < nDays(); d++) {
       const r = [WD[D.school.workingDays[d]]];
-      for (let p = 0; p < nPer(); p++) {
+      for (let p = 0; p < clPer(c.id); p++) {
         const l = les(cellOf(c.id, d, p));
         r.push(l ? `${subjName(l.subjectId)} / ${(l.teacherIds || []).map((id) => (tch(id) || {}).short).join(' + ')}` : '');
       }
@@ -533,10 +572,11 @@ function timetableSheets() {
     sheets.push({ name: c.name, rows });
   }
   for (const x of sortByName(D.teachers)) {
-    const rows = [xlHeader()];
+    const P = ttPer('teacher', x.id);
+    const rows = [xlHeader(P, teacherLevel(x.id))];
     for (let d = 0; d < nDays(); d++) {
       const r = [WD[D.school.workingDays[d]]];
-      for (let p = 0; p < nPer(); p++) { const c = ttCell('teacher', x.id, d, p); r.push(c.empty ? '' : `${c.s} ${c.tt}`); }
+      for (let p = 0; p < P; p++) { const c = ttCell('teacher', x.id, d, p); r.push(c.empty ? '' : `${c.s} ${c.tt}`); }
       rows.push(r);
     }
     sheets.push({ name: 'T - ' + x.name, rows });
@@ -576,18 +616,24 @@ function sessLabel(a) {
   return t(SESS[a.session] || 'Full day');
 }
 
+// Order of substitution rows: by the clock when sections have their own timings
+function byTime(d) {
+  const at = (r) => { const x = hasSections() && TM.span(D.school, d, rowLevel(r), r.period); return x ? x[0] : null; };
+  return (a, b) => { const x = at(a), y = at(b); return (x != null && y != null ? x - y : 0) || a.period - b.period; };
+}
 function subText(ds, rows, absences) {
   const L = [];
   L.push(`*${t('Substitution')} – ${fmtDate(ds)}*`);
   L.push(D.school.name);
   L.push('');
   L.push(`${t('Absent')}: ${absences.map((a) => `${tName(a.teacherId)} (${sessLabel(a)})`).join(', ') || '—'}`);
-  const byP = {};
-  rows.forEach((r) => (byP[r.period] = byP[r.period] || []).push(r));
-  for (const p of Object.keys(byP).map(Number).sort((a, b) => a - b)) {
+  const di = dayIdx(ds), byP = {};
+  const order = byTime(di);
+  rows.slice().sort(order).forEach((r) => { const k = periodLabel(r.period, true, di, rowLevel(r)); (byP[k] = byP[k] || []).push(r); });
+  for (const k of Object.keys(byP)) {
     L.push('');
-    L.push(`*${periodLabel(p, true, dayIdx(ds))}*`);
-    for (const r of byP[p]) {
+    L.push(`*${k}*`);
+    for (const r of byP[k]) {
       const c = rowClassName(r);
       L.push(r.subTeacherId
         ? `• ${c} – ${subjName(r.subjectId)} → ${tName(r.subTeacherId)} (${t('for')} ${tName(r.absentTeacherId)})`
@@ -601,7 +647,7 @@ function subText(ds, rows, absences) {
     L.push('');
     L.push(`*${t('Duty list')}*`);
     for (const tid of Object.keys(duty).sort((a, b) => tName(a).localeCompare(tName(b)))) {
-      L.push(`${tName(tid)}: ${duty[tid].sort((a, b) => a.period - b.period).map((r) => `P${r.period + 1} ${rowClassName(r)}`).join(', ')}`);
+      L.push(`${tName(tid)}: ${duty[tid].sort(order).map((r) => `P${r.period + 1} ${rowClassName(r)}${hasSections() ? ` (${pTime(r.period, di, rowLevel(r))})` : ''}`).join(', ')}`);
     }
   }
   return L.join('\n');
@@ -620,7 +666,7 @@ VIEWS.substitution = () => {
   const abs = S.sub.absences.map((a) => {
     const id = a.teacherId;
     const per = a.session === 'custom' ? `<fieldset class="periods-pick"><legend>${esc(t('Absent periods of'))} ${esc(tName(id))}</legend>${[...Array(nPer()).keys()].map((p) =>
-      `<label class="check"><input type="checkbox" id="ap_${id}_${p}" data-change="absPeriod" data-id="${id}" data-p="${p}" ${(a.periods || []).includes(p) ? 'checked' : ''}> ${p + 1}</label>`).join('')}</fieldset>` : '';
+      `<label class="check"><input type="checkbox" id="ap_${id}_${p}" data-change="absPeriod" data-id="${id}" data-p="${p}" ${(a.periods || []).includes(p) ? 'checked' : ''}> ${p + 1}${hasSections() && dIdx >= 0 && !ttCell('teacher', id, dIdx, p).empty ? ` (${esc(ttCell('teacher', id, dIdx, p).s)})` : ''}</label>`).join('')}</fieldset>` : '';
     return `<li class="absent-item"><span class="name">${esc(tName(id))}</span>
       <label>${esc(t('Leave type'))}<select id="as_${id}" data-change="absSess" data-id="${id}" aria-label="${esc(t('Leave type'))} ${esc(tName(id))}">${Object.entries(SESS).map(([k, v]) => `<option value="${k}" ${a.session === k ? 'selected' : ''}>${esc(t(v))}</option>`).join('')}</select></label>
       <label>${esc(t('Work for the class (optional)'))}<input id="an_${id}" data-change="absNote" data-id="${id}" value="${esc(a.note)}" aria-label="${esc(t('Work for the class (optional)'))} – ${esc(tName(id))}"></label>
@@ -637,7 +683,7 @@ VIEWS.substitution = () => {
       const opt = (c) => `<option value="${c.teacherId}" ${c.teacherId === r.subTeacherId ? 'selected' : ''}>${esc(tName(c.teacherId))}${reasonText(c) ? ' – ' + esc(reasonText(c)) : ''} · ${c.loadToday} ${esc(t('periods today'))}</option>`;
       const optB = (c) => `<option value="${c.teacherId}" ${c.teacherId === r.subTeacherId ? 'selected' : ''}>${esc(tName(c.teacherId))} – ${esc(c.busyWith === 'sub' ? t('another substitution') : (cls(c.busyWith) || {}).name || t('not available'))}</option>`;
       return `<tr class="${r.subTeacherId ? '' : 'uncovered'}">
-        <th scope="row">${esc(periodLabel(r.period, true, dIdx))}</th>
+        <th scope="row">${esc(periodLabel(r.period, true, dIdx, rowLevel(r)))}</th>
         <td>${esc(rowClassName(r))}</td>
         <td><span class="chip" style="--h:${hueOf(r.subjectId)}" aria-hidden="true">${esc((subj(r.subjectId) || {}).short)}</span> ${esc(subjName(r.subjectId))}</td>
         <td>${esc(tName(r.absentTeacherId))}</td>
@@ -794,7 +840,7 @@ ACTIONS.subWhatsApp = async () => {
 };
 ACTIONS.subPdf = async () => {
   const ds = S.sub.date, rows = S.sub.rows;
-  const trs = rows.slice().sort((a, b) => a.period - b.period).map((r) => `<tr><td>${r.period + 1}<br><small>${esc(pTime(r.period, dayIdx(ds)))}</small></td><td>${esc(rowClassName(r))}</td><td class="l">${esc(subjName(r.subjectId))}</td>
+  const trs = rows.slice().sort(byTime(dayIdx(ds))).map((r) => `<tr><td>${r.period + 1}<br><small>${esc(pTime(r.period, dayIdx(ds), rowLevel(r)))}</small></td><td>${esc(rowClassName(r))}</td><td class="l">${esc(subjName(r.subjectId))}</td>
     <td class="l">${esc(tName(r.absentTeacherId))}</td><td class="l">${r.subTeacherId ? esc(tName(r.subTeacherId)) : `<span class="warn">${esc(t('No substitute'))}</span>`}</td><td class="l">${esc(r.note || '')}</td><td style="width:70px"></td></tr>`).join('');
   const inner = `${schoolHeader(`${t('Substitution')} – ${fmtDate(ds)}`)}
     <p><b>${esc(t('Absent'))}:</b> ${esc(S.sub.absences.map((a) => `${tName(a.teacherId)} (${sessLabel(a)})`).join(', '))}</p>
@@ -807,7 +853,7 @@ ACTIONS.subPdf = async () => {
 // ======================================================================
 // NOW
 // ======================================================================
-const toMin = (s) => { if (!s) return null; const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const toMin = TM.toMin;
 ACTIONS.subMakeWorking = () => {
   setSpecialDay(S.sub.date, 'follow', $('#sub_follow').value, '');
   render(false);
@@ -825,11 +871,11 @@ ACTIONS.subClearSpecial = () => {
   announce(t('Back to the normal timetable for this day.'));
 };
 
-function nowInfo(dt) {
+function nowInfo(dt, level) {
   const d = dayIdx(todayStr(dt));
   if (d < 0) return { d, state: 'holiday' };
   const m = dt.getHours() * 60 + dt.getMinutes();
-  const P = nPer(), pts = periodTimesFor(d);
+  const P = TM.periodsOf(D.school, level), pts = TM.timesOf(D.school, d, level);
   for (let p = 0; p < P; p++) {
     const s = toMin(pts[p] && pts[p].start), e = toMin(pts[p] && pts[p].end);
     if (s == null || e == null) continue;
@@ -855,49 +901,114 @@ function effText(e) {
   if (!e) return t('Free period');
   return `${subjName(e.l.subjectId)} – ${e.teachers.map((x) => x.sub ? (x.id ? `${tName(x.id)} (${t('substitute for')} ${tName(x.forId)})` : `⚠ ${t('no teacher')} (${tName(x.forId)} ${t('on leave')})`) : tName(x.id)).join(' + ')}`;
 }
-function teacherAt(tid, d, p, ds) {
+// What a teacher does during period p of a section ('' or none: the common timings).
+function teacherAt(tid, d, p, ds, level) {
   const leave = D.leaves.find((l) => l.date === ds && l.teacherId === tid);
-  if (leave && SamayamSub.absentPeriods(leave, D.school).includes(p)) return t('On leave');
-  const sub = ((ds && D.substitutions[ds]) || []).find((r) => r.subTeacherId === tid && r.period === p);
+  if (leave && SamayamSub.absentPeriods(leave, D.school, level).includes(p)) return t('On leave');
+  const sub = ((ds && D.substitutions[ds]) || []).find((r) => r.subTeacherId === tid && TM.overlap(D.school, d, level, p, rowLevel(r), r.period));
   if (sub) return `${t('Substitution in')} ${rowClassName(sub)} – ${subjName(sub.subjectId)}`;
-  for (const c of D.classes) {
-    const l = les(cellOf(c.id, d, p));
+  for (const c of D.classes) for (let q = 0; q < clPer(c.id); q++) {
+    if (!TM.overlap(D.school, d, level, p, c.level, q)) continue;
+    const l = les(cellOf(c.id, d, q));
     if (l && (l.teacherIds || []).includes(tid)) return `${groupName(lcIds(l))} – ${subjName(l.subjectId)}`;
   }
   return t('Free');
 }
+// The day of a teacher of sections with different timings, in time order:
+// [{ p, level, text, span }]
+function teacherDay(tid, d, ds) {
+  const out = [], seen = new Set();
+  const add = (level, p, text) => out.push({ p, level, text, span: TM.span(D.school, d, level, p) });
+  const leave = D.leaves.find((l) => l.date === ds && l.teacherId === tid);
+  for (const c of D.classes) for (let p = 0; p < clPer(c.id); p++) {
+    const l = les(cellOf(c.id, d, p));
+    if (!l || !(l.teacherIds || []).includes(tid) || seen.has(l.id + '|' + p)) continue;
+    seen.add(l.id + '|' + p);
+    const off = leave && SamayamSub.absentPeriods(leave, D.school, c.level).includes(p);
+    add(c.level, p, off ? t('On leave') : `${groupName(lcIds(l))} – ${subjName(l.subjectId)}`);
+  }
+  for (const r of (ds && D.substitutions[ds]) || []) if (r.subTeacherId === tid) add(rowLevel(r), r.period, `${t('Substitution in')} ${rowClassName(r)} – ${subjName(r.subjectId)}`);
+  return out.sort((a, b) => (a.span && b.span ? a.span[0] - b.span[0] : 0) || a.p - b.p);
+}
+function nowMixedTeacher(x, d, p, ds) {
+  const list = teacherDay(x.id, d, ds);
+  const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+  const on = (e) => (p == null ? e.span && m >= e.span[0] && m < e.span[1] : e.p === p);
+  const now = list.filter(on);
+  const next = p == null && list.find((e) => e.span && e.span[0] > m);
+  const item = (e) => `${periodLabel(e.p, true, d, e.level)}: ${e.text}`;
+  return `<p class="muted">${esc(sDay(d))}, ${esc(p == null ? `${pad(n.getHours())}:${pad(n.getMinutes())}` : periodLabel(p, false))}</p>
+    <p class="now-big">${esc(x.name)}: ${esc(now.length ? now.map(item).join('; ') : p == null ? t('Free') : t('No class'))}</p>
+    ${next ? `<p>${esc(t('Next period'))}: <strong>${esc(item(next))}</strong></p>` : ''}
+    <h3>${esc(t('Day schedule'))} – ${esc(sDay(d))}</h3><ul class="list-plain">${list.map((e) => `<li ${on(e) ? 'aria-current="true" style="font-weight:700"' : ''}>${esc(item(e))}</li>`).join('') || `<li>${esc(t('No class'))}</li>`}</ul>`;
+}
+// Whole school when sections have their own timings: each section is in its own period.
+function nowSections(auto, d, p, ds) {
+  const gs = TM.groups(D.school).map((x) => {
+    const r = nowInfo(new Date(), x.g);
+    const q = auto ? (r.state === 'during' ? r.p : r.next) : p < TM.periodsOf(D.school, x.g) ? p : null;
+    const lead = !auto ? '' : r.state === 'during' ? t('Current period') + ': ' : r.state === 'break' ? t('Break now. Next') + ': ' : r.state === 'before' ? t('Before school. First') + ': ' : '';
+    return Object.assign(x, { q, during: auto && r.state === 'during', head: q == null ? (auto ? t('School is over for today.') : t('No such period')) : lead + periodLabel(q, true, d, x.g) });
+  });
+  if (auto && gs.every((x) => x.q == null)) return ds ? `<p class="now-big">${esc(t('School is over for today.'))}</p>` : nowSections(false, d, 0, ds); // another day: show its first period
+  const rows = classesSorted().map((c) => {
+    const x = gs.find((y) => y.g === TM.groupOf(D.school, c.level));
+    const e = x.q == null ? null : effective(c.id, d, x.q, ds);
+    return `<tr><th scope="row">${esc(c.name)}</th><td>${x.q == null ? '–' : esc(periodLabel(x.q, true, d, x.g))}</td><td>${esc(x.q == null ? x.head : effText(e))}</td></tr>`;
+  }).join('');
+  // free = free in the running period of every section (in a break: in the next period)
+  const run = gs.some((x) => x.during) ? gs.filter((x) => x.during) : gs.filter((x) => x.q != null);
+  const free = sortByName(D.teachers).filter((x) => run.length && run.every((g) => teacherAt(x.id, d, g.q, ds, g.g) === t('Free')));
+  return `<p class="now-big">${gs.map((x) => `${esc(groupLabel(x))}: ${esc(x.head)}`).join('<br>')}</p>
+    <div class="grid2"><div class="tablewrap"><table class="data"><caption>${esc(t('Whole school'))}</caption><thead><tr><th scope="col">${esc(t('Class'))}</th><th scope="col">${esc(t('Period'))}</th><th scope="col">${esc(t('Subject'))} / ${esc(t('Teacher'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div><h3>${esc(t('Free teachers now'))} (${free.length})</h3><ul class="list-plain">${free.map((x) => `<li>${esc(x.name)}</li>`).join('') || `<li>${esc(t('None'))}</li>`}</ul></div></div>`;
+}
+// Section whose period numbers the Now page shows; null = more than one
+function nowLevel() {
+  const N = S.now;
+  if (!hasSections()) return '';
+  if (N.mode === 'class') return (cls(N.target) || classesSorted()[0] || {}).level;
+  if (N.mode === 'teacher') return teacherLevel((tch(N.target) || sortByName(D.teachers)[0] || {}).id);
+  return null;
+}
 
 function nowOutput() {
-  const N = S.now;
-  const real = nowInfo(new Date());
+  const N = S.now, level = nowLevel();
+  const real = nowInfo(new Date(), level);
   const ds = todayStr();
+  if (level === null) {
+    const auto = N.day === 'auto', live = N.period === 'auto';
+    if (auto && live && real.state === 'holiday') return `<p class="now-big">${esc(t('Today is not a working day.'))}</p>`;
+    const di = Math.max(0, auto ? real.d : +N.day), x = tch(N.target) || sortByName(D.teachers)[0];
+    return N.mode === 'teacher' ? nowMixedTeacher(x, di, live ? null : +N.period, auto ? ds : null) : nowSections(live, di, +N.period, auto ? ds : null);
+  }
   let d = N.day === 'auto' ? real.d : +N.day;
   let p = N.period === 'auto' ? (real.state === 'during' ? real.p : real.next) : +N.period;
   let head = '';
   if (N.day === 'auto' && N.period === 'auto') {
     if (real.state === 'holiday') return `<p class="now-big">${esc(t('Today is not a working day.'))}</p>`;
     if (real.state === 'after') return `<p class="now-big">${esc(t('School is over for today.'))}</p>`;
-    head = real.state === 'during' ? `${t('Current period')}: ${periodLabel(p, true, d)}` : real.state === 'break' ? `${t('Break now. Next')}: ${periodLabel(p, true, d)}` : `${t('Before school. First')}: ${periodLabel(p, true, d)}`;
+    head = real.state === 'during' ? `${t('Current period')}: ${periodLabel(p, true, d, level)}` : real.state === 'break' ? `${t('Break now. Next')}: ${periodLabel(p, true, d, level)}` : `${t('Before school. First')}: ${periodLabel(p, true, d, level)}`;
   } else {
     if (d < 0 || d == null) d = 0;
-    if (p == null || isNaN(p)) p = 0;
-    head = `${sDay(d)}, ${periodLabel(p, true, d)}`;
+    if (p == null || isNaN(p) || p >= TM.periodsOf(D.school, level)) p = 0;
+    head = `${sDay(d)}, ${periodLabel(p, true, d, level)}`;
   }
   const useDs = N.day === 'auto' ? ds : null;
   if (N.mode === 'class') {
     const c = cls(N.target) || classesSorted()[0];
     if (!c) return '';
     const e = effective(c.id, d, p, useDs);
-    const nextP = p + 1 < nPer() ? p + 1 : null;
+    const nextP = p + 1 < clPer(c.id) ? p + 1 : null;
     return `<p class="muted">${esc(head)}</p><p class="now-big">${esc(c.name)}: ${esc(effText(e))}</p>
-      ${nextP != null ? `<p>${esc(t('Next period'))} (${esc(periodLabel(nextP, true, d))}): <strong>${esc(effText(effective(c.id, d, nextP, useDs)))}</strong></p>` : ''}`;
+      ${nextP != null ? `<p>${esc(t('Next period'))} (${esc(periodLabel(nextP, true, d, level))}): <strong>${esc(effText(effective(c.id, d, nextP, useDs)))}</strong></p>` : ''}`;
   }
   if (N.mode === 'teacher') {
     const x = tch(N.target) || sortByName(D.teachers)[0];
     if (!x) return '';
     let list = '';
-    for (let q = 0; q < nPer(); q++) list += `<li ${q === p ? 'aria-current="true" style="font-weight:700"' : ''}>${esc(periodLabel(q, true, d))}: ${esc(teacherAt(x.id, d, q, useDs))}</li>`;
-    return `<p class="muted">${esc(head)}</p><p class="now-big">${esc(x.name)}: ${esc(teacherAt(x.id, d, p, useDs))}</p>
+    for (let q = 0; q < TM.periodsOf(D.school, level); q++) list += `<li ${q === p ? 'aria-current="true" style="font-weight:700"' : ''}>${esc(periodLabel(q, true, d, level))}: ${esc(teacherAt(x.id, d, q, useDs, level))}</li>`;
+    return `<p class="muted">${esc(head)}</p><p class="now-big">${esc(x.name)}: ${esc(teacherAt(x.id, d, p, useDs, level))}</p>
       <h3>${esc(t('Day schedule'))} – ${esc(sDay(d))}</h3><ul class="list-plain">${list}</ul>`;
   }
   const rows = classesSorted().map((c) => { const e = effective(c.id, d, p, useDs); return `<tr><th scope="row">${esc(c.name)}</th><td>${e ? `<span class="chip" style="--h:${hueOf(e.l.subjectId)}" aria-hidden="true">${esc((subj(e.l.subjectId) || {}).short)}</span> ` : ''}${esc(effText(e))}</td></tr>`; }).join('');
@@ -911,6 +1022,8 @@ VIEWS.now = () => {
   const N = S.now;
   const targets = N.mode === 'teacher' ? sortByName(D.teachers) : classesSorted();
   if (N.mode !== 'school' && !targets.some((x) => x.id === N.target)) N.target = targets[0] ? targets[0].id : '';
+  const level = nowLevel(), P = level === null ? nPer() : TM.periodsOf(D.school, level);
+  if (N.period !== 'auto' && +N.period >= P) N.period = 'auto';
   return `<h1>${esc(t('Now'))}</h1>
   <p class="lead">${esc(t('See what is happening right now in a class, for a teacher, or in the whole school. Today’s substitutions are included.'))}</p>
   <div class="card"><div class="toolbar">
@@ -920,7 +1033,7 @@ VIEWS.now = () => {
       <option value="teacher" ${N.mode === 'teacher' ? 'selected' : ''}>${esc(t('One teacher'))}</option></select></label>
     ${N.mode !== "school" ? combo({ id: "now_target", label: N.mode === "teacher" ? t("Teacher") : t("Class"), kind: N.mode, selectedId: N.target, change: "nowTarget" }) : ""}
     <label>${esc(t('Day'))}<select id="now_day" data-change="nowDay"><option value="auto">${esc(t('Today (live)'))}</option>${[...Array(nDays()).keys()].map((d) => `<option value="${d}" ${String(N.day) === String(d) ? 'selected' : ''}>${esc(sDay(d))}</option>`).join('')}</select></label>
-    <label>${esc(t('Period'))}<select id="now_period" data-change="nowPeriod"><option value="auto">${esc(t('Current (live)'))}</option>${[...Array(nPer()).keys()].map((p) => `<option value="${p}" ${String(N.period) === String(p) ? 'selected' : ''}>${esc(periodLabel(p, true, N.day === "auto" ? dayIdx(todayStr()) : +N.day))}</option>`).join('')}</select></label>
+    <label>${esc(t('Period'))}<select id="now_period" data-change="nowPeriod"><option value="auto">${esc(t('Current (live)'))}</option>${[...Array(P).keys()].map((p) => `<option value="${p}" ${String(N.period) === String(p) ? 'selected' : ''}>${esc(periodLabel(p, true, N.day === "auto" ? dayIdx(todayStr()) : +N.day, level))}</option>`).join('')}</select></label>
     <button type="button" class="btn" data-act="nowRead">${esc(t('Read aloud summary'))}</button>
   </div></div>
   <section class="card" id="nowOut" aria-label="${esc(t('Result'))}">${nowOutput()}</section>`;
@@ -939,11 +1052,11 @@ VIEWS.dashboard = () => {
   const leaves = D.leaves.filter((l) => l.date === ds);
   const subs = D.substitutions[ds] || [];
   const cov = subs.filter((r) => r.subTeacherId).length;
-  const ni = nowInfo(new Date());
-  const nowTxt = ni.state === 'during' ? periodLabel(ni.p) : ni.state === 'holiday' ? t('Holiday') : ni.state === 'after' ? t('School over') : ni.state === 'before' ? t('Before school') : t('Break');
+  const nowOf = (ni, level) => ni.state === 'during' ? periodLabel(ni.p, true, ni.d, level) : ni.state === 'holiday' ? t('Holiday') : ni.state === 'after' ? t('School over') : ni.state === 'before' ? t('Before school') : t('Break');
+  const nowAll = TM.groups(D.school).map((x) => [groupLabel(x), nowOf(nowInfo(new Date(), x.g), x.g)]);
+  const nowTxt = nowAll.every((x) => x[1] === nowAll[0][1]) ? nowAll[0][1] : nowAll.map((x) => x.join(': ')).join(' · ');
   const filled = Object.values(D.timetable.cells).some((g) => g.some((r) => r.some(Boolean)));
-  const N = nDays() * nPer();
-  const classOk = D.classes.length && D.classes.every((c) => lessonsOfClass(c.id).reduce((a, l) => a + (+l.perWeek || 0), 0) === N);
+  const classOk = D.classes.length && D.classes.every((c) => lessonsOfClass(c.id).reduce((a, l) => a + (+l.perWeek || 0), 0) === clWeek(c.id));
   const assignOk = D.lessons.length && D.lessons.every((l) => (l.teacherIds || []).length);
   const clashes = SamayamSolver.findClashes(D).list.length;
   const check = [
@@ -957,6 +1070,8 @@ VIEWS.dashboard = () => {
   return `<h1>${esc(t('Today'))}</h1>
   <p class="lead">${esc(fmtDate(ds))} · ${esc(D.school.name)}</p>
   ${(D.specialDays || {})[ds] ? `<p class="msg">📆 ${esc(t('Special day'))}: ${esc(specialLabel(D.specialDays[ds]))}${D.specialDays[ds].note ? ' – ' + esc(D.specialDays[ds].note) : ''}</p>` : ''}
+  ${examToday().map(({ p, empty }) => `<p class="msg ${empty ? 'err' : ''}">📝 ${esc(t('Exam today'))}: ${esc(p.name)}${empty ? ` – ${empty} ${esc(t('rooms have no teacher.'))}` : ''} <button type="button" class="btn small" data-act="goExam" data-id="${p.id}">${esc(t('Duty list'))}</button></p>`).join('')}
+  ${draftPlaces().length ? `<p class="msg warn">📝 ${esc(t('Unfinished entries are waiting. Continue:'))} ${draftPlaces().map(([v, label]) => `<button type="button" class="btn small" data-nav="${v}">${esc(t(label))}</button>`).join(' ')}</p>` : ''}
   <div class="cards">
     <div class="stat"><div class="big">${esc(nowTxt)}</div><div class="label">${esc(t('Now'))}</div></div>
     <div class="stat"><div class="big">${leaves.length}</div><div class="label">${esc(t('Absent today'))}</div></div>
@@ -999,6 +1114,7 @@ function reportData() {
   return { subsBy, leaveBy, lostBy };
 }
 function ttCount(tid) {
+  if (hasSections()) { const seen = new Set(); for (let d = 0; d < nDays(); d++) teacherDay(tid, d).forEach((e) => seen.add([d, e.p, TM.groupOf(D.school, e.level)].join('|'))); return seen.size; }
   let n = 0;
   for (let d = 0; d < nDays(); d++) for (let p = 0; p < nPer(); p++) if (D.classes.some((c) => { const l = les(cellOf(c.id, d, p)); return l && (l.teacherIds || []).includes(tid); })) n++;
   return n;
@@ -1082,9 +1198,8 @@ VIEWS.data = () => `<h1>${esc(t('Import / Export'))}</h1>
   </section>`;
 
 ACTIONS.tplTT = async () => {
-  const head = xlHeader();
   const list = D.classes.length ? classesSorted() : [{ name: '5A' }];
-  const sheets = list.map((c) => ({ name: c.name, rows: [head].concat(D.school.workingDays.map((wd) => [WD[wd]].concat(Array(nPer()).fill('')))) }));
+  const sheets = list.map((c) => { const P = TM.periodsOf(D.school, c.level); return { name: c.name, rows: [xlHeader(P, c.level)].concat(D.school.workingDays.map((wd) => [WD[wd]].concat(Array(P).fill('')))) }; });
   if (await io.exportExcel({ fileName: 'Timetable_template.xlsx', sheets })) announce(t('Excel file saved.'));
 };
 
@@ -1201,7 +1316,7 @@ ACTIONS.impTeachers = async () => {
       const on = new Set(r.days.map(matchDay).filter((d) => d >= 0));
       if (on.size) {
         x.unavailable = [];
-        for (let d = 0; d < nDays(); d++) if (!on.has(d)) for (let p = 0; p < nPer(); p++) x.unavailable.push(d + '-' + p);
+        for (let d = 0; d < nDays(); d++) if (!on.has(d)) for (let p = 0; p < D.school.periodsPerDay; p++) x.unavailable.push(d + '-' + p);
       }
     }
     // Classes column: give this teacher their subjects in those classes
@@ -1242,13 +1357,28 @@ ACTIONS.impTT = async () => {
   if (!res) return;
   const sheets = res.sheets.filter((s) => !/^(t - |master|info|teachers)/i.test(s.name) && s.rows.some((r) => /^day$/i.test((r[0] || '').trim())));
   if (!sheets.length) { await infoDlg(t('Import failed'), `<p>${esc(t('No class sheet found. Each class sheet needs a first column titled “Day”. See Excel format help.'))}</p>`); return; }
-  const maxP = Math.max(...sheets.map((s) => { const hr = s.rows.find((r) => /^day$/i.test((r[0] || '').trim())); return hr.filter((v, i) => i > 0 && v).length; }));
-  const extra = maxP > nPer() ? ` ${t('The file has')} ${maxP} ${t('periods per day; the school profile will be changed to')} ${maxP}.` : '';
+  const sheetClass = (sh) => D.classes.find((k) => k.name.toLowerCase() === sh.name.trim().toLowerCase());
+  const sheetStd = (sh) => { const m = /^\+?(\d+)/.exec(sh.name.trim()); return m ? (sh.name.trim().startsWith('+') ? '+' + m[1] : m[1]) : ''; };
+  const stdLevel = (std) => (std.startsWith('+') ? 'HSS' : +std <= 4 ? 'LP' : +std <= 7 ? 'UP' : 'HS');
+  // periods needed in each set of timings ('' = common)
+  const need = {};
+  for (const s of sheets) {
+    const hr = s.rows.find((r) => /^day$/i.test((r[0] || '').trim()));
+    const g = TM.groupOf(D.school, (sheetClass(s) || { level: stdLevel(sheetStd(s)) }).level);
+    need[g] = Math.max(need[g] || 0, hr.filter((v, i) => i > 0 && v).length);
+  }
+  const more = Object.keys(need).filter((g) => need[g] > TM.periodsOf(D.school, g));
+  const maxP = Math.max(...more.map((g) => need[g]), 0);
+  const extra = more.length ? ` ${t('The file has')} ${maxP} ${t('periods per day; the school profile will be changed to')} ${maxP}.` : '';
   if (!(await confirmDlg(`${t('Import')} ${sheets.length} ${t('class sheets from')} ${res.file}? ${t('For these classes the subjects, teachers and timetable will be replaced.')}${extra}`, t('Import')))) return;
-  if (maxP > nPer()) {
+  if (more.length) {
     const old = clone(D.school);
-    D.school.periodsPerDay = maxP;
-    while (D.school.periodTimes.length < maxP) D.school.periodTimes.push({ start: '', end: '' });
+    for (const g of more) for (const s of [D.school, D.drafts.school]) { // unfinished profile changes must not shrink it again
+      const x = s && (g ? (s.sectionTimes || {})[g] : s), k = g ? 'periods' : 'periodsPerDay';
+      if (!x || x[k] >= need[g]) continue;
+      x[k] = need[g];
+      while (x.periodTimes.length < need[g]) x.periodTimes.push({ start: '', end: '' });
+    }
     resizeTimetable(old, D.school);
   }
   pushUndo();
@@ -1262,11 +1392,9 @@ ACTIONS.impTT = async () => {
     return x;
   };
   for (const sh of sheets) {
-    let c = D.classes.find((k) => k.name.toLowerCase() === sh.name.trim().toLowerCase());
+    let c = sheetClass(sh);
     if (!c) {
-      const m = /^\+?(\d+)/.exec(sh.name.trim());
-      const std = m ? (sh.name.trim().startsWith('+') ? '+' + m[1] : m[1]) : '';
-      const level = std.startsWith('+') ? 'HSS' : +std <= 4 ? 'LP' : +std <= 7 ? 'UP' : 'HS';
+      const std = sheetStd(sh), level = stdLevel(std);
       c = { id: PR.uid('c'), name: sh.name.trim(), level, std, stream: level === 'HSS' ? ({ S: 'science', C: 'commerce', H: 'humanities' }[(/\s([SCH])\d/i.exec(sh.name) || [])[1] && (/\s([SCH])\d/i.exec(sh.name) || [])[1].toUpperCase()] || 'science') : null, classTeacherId: null };
       D.classes.push(c);
     }
@@ -1285,7 +1413,7 @@ ACTIONS.impTT = async () => {
     for (const r of sh.rows.slice(hr + 1)) {
       const d = matchDay(r[0]);
       if (d < 0) continue;
-      for (let p = 0; p < nPer(); p++) {
+      for (let p = 0; p < clPer(c.id); p++) {
         const v = (r[p + 1] || '').trim();
         if (!v) continue;
         const [sp, tp = ''] = v.split('/');
@@ -1456,7 +1584,8 @@ function helpKeyFor(el) {
     let key = null;
     for (const h of $$('h2[id]', main)) {
       // the last page heading that comes before the element
-      if (h === el || (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) key = SamayamHelp.H2[h.id] || key;
+      // (or that is inside the opening heading, <summary>, the user is on)
+      if (h === el || (el.tagName === 'SUMMARY' && el.contains(h)) || (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) key = SamayamHelp.H2[h.id] || key;
     }
     if (key) return key;
   }
@@ -1554,6 +1683,11 @@ function migrate(data) {
 
 function wireEvents() {
   const main = $('#main');
+  window.addEventListener('beforeunload', saveBeforeClose);
+  // forms that keep unfinished entries
+  const keep = (e) => { const box = e.target.closest('[data-keep]'); if (box) keepForm(box); };
+  main.addEventListener('input', keep);
+  main.addEventListener('change', keep);
   document.addEventListener('click', (e) => {
     if (guideLink(e)) return;
     const nav = e.target.closest('[data-nav]');
@@ -1603,19 +1737,23 @@ function wireEvents() {
     }
     // Run after the browser has finished moving focus (e.g. Tab out of a field),
     // so the page refresh keeps focus where the user went, not where they were.
-    if (el.dataset.change && CHANGES[el.dataset.change]) { setTimeout(() => CHANGES[el.dataset.change](el), 0); return; }
+    if (el.dataset.change && CHANGES[el.dataset.change]) { if (S.applyNow) CHANGES[el.dataset.change](el); else setTimeout(() => CHANGES[el.dataset.change](el), 0); return; }
     if (S.view !== 'school' || !S.draft) return;
     if (el.dataset.draftLevel) {
       const k = el.dataset.draftLevel;
       S.draft.levels = el.checked ? [...new Set([...S.draft.levels, k])] : S.draft.levels.filter((x) => x !== k);
+      keepSchoolDraft();
+      render(false); // the choice of section timings depends on this
     } else if (el.dataset.draftDay) {
       const v = +el.dataset.draftDay;
       S.draft.workingDays = el.checked ? [...new Set([...S.draft.workingDays, v])].sort((a, b) => a - b) : S.draft.workingDays.filter((x) => x !== v);
+      keepSchoolDraft();
       render(false); // keeps the "Weekly holidays" choice in step
     } else if (el.hasAttribute('data-draft-week')) {
       const p = WEEK_PRESETS.find((x) => x[0] === el.value);
       if (p) {
         S.draft.workingDays = p[2].slice();
+        keepSchoolDraft();
         render(false);
         announce(`${t('Working days')}: ${p[2].map(dayName).join(', ')}. ${t('Press Save school profile to keep it.')}`);
       } else {
@@ -1625,15 +1763,48 @@ function wireEvents() {
       const n = Math.min(12, Math.max(1, +el.value || 1));
       S.draft.periodsPerDay = n;
       for (const arr of [S.draft.periodTimes].concat(Object.values(S.draft.dayTimes || {}))) while (arr.length < n) arr.push({ start: '', end: '' });
+      keepSchoolDraft();
+      render(false);
+    } else if (el.hasAttribute('data-draft-secs') || el.dataset.draftSec) {
+      const s = S.draft, secs = (s.sectionTimes = s.sectionTimes || {});
+      S.secOld = S.secOld || {}; // unticking by mistake loses nothing
+      const drop = (l) => { if (secs[l]) S.secOld[l] = secs[l]; delete secs[l]; };
+      const k = el.dataset.draftSec;
+      if (!k) {
+        S.secOpen = el.checked;
+        S.timeSec = '';
+        if (!el.checked) s.levels.forEach(drop);
+      } else if (el.checked) {
+        // start from the common timings, so only the differing periods need changes
+        secs[k] = S.secOld[k] || clone({ periods: s.periodsPerDay, lunchAfter: s.lunchAfter, periodTimes: s.periodTimes, dayTimes: s.dayTimes || {} });
+        S.timeSec = k;
+      } else {
+        drop(k);
+        S.secOpen = true;
+        S.timeSec = '';
+      }
+      keepSchoolDraft();
+      render(false);
+      announce(!k ? (el.checked ? t('Tick the sections that differ.') : t('All sections use the common timings.')) : el.checked ? `${k}: ${t('own timings. Change them below, then save.')}` : `${k} ${t('uses the common timings.')}`);
+    } else if (el.hasAttribute('data-draft-tsec')) {
+      S.timeSec = el.value;
+      render(false);
+    } else if (el.hasAttribute('data-draft-secper')) {
+      const x = draftTimes(), n = Math.min(12, Math.max(1, +el.value || 1));
+      x.periods = n;
+      for (const arr of [x.periodTimes].concat(Object.values(x.dayTimes))) while (arr.length < n) arr.push({ start: '', end: '' });
+      keepSchoolDraft();
       render(false);
     } else if (el.hasAttribute('data-draft-tday')) {
       S.timeDay = el.value === 'all' ? 'all' : +el.value;
       render(false);
     } else if (el.hasAttribute('data-draft-tdiff')) {
       const wd = S.timeDay;
-      S.draft.dayTimes = S.draft.dayTimes || {};
-      if (el.checked) S.draft.dayTimes[wd] = clone(S.draft.periodTimes); // start from the normal timings
-      else delete S.draft.dayTimes[wd];
+      const x = draftTimes();
+      x.dayTimes = x.dayTimes || {};
+      if (el.checked) x.dayTimes[wd] = clone(x.periodTimes); // start from the normal timings
+      else delete x.dayTimes[wd];
+      keepSchoolDraft();
       render(false);
       announce(el.checked ? `${dayName(wd)}: ${t('own timings. Change them below, then save.')}` : `${dayName(wd)} ${t('uses the normal timings.')}`);
     }
@@ -1641,11 +1812,14 @@ function wireEvents() {
   main.addEventListener('input', (e) => {
     const el = e.target;
     if (S.view !== 'school' || !S.draft) return;
-    if (el.dataset.draft) S.draft[el.dataset.draft] = el.type === 'number' ? +el.value : el.value;
+    if (el.dataset.draft) { S.draft[el.dataset.draft] = el.type === 'number' ? +el.value : el.value; keepSchoolDraft(); }
+    else if (el.hasAttribute('data-draft-seclunch')) { draftTimes().lunchAfter = +el.value; keepSchoolDraft(); }
     else if (el.dataset.time) {
       const [p, k] = el.dataset.time.split('|');
-      const arr = S.timeDay === 'all' ? S.draft.periodTimes : (S.draft.dayTimes || {})[S.timeDay];
+      const x = draftTimes();
+      const arr = S.timeDay === 'all' ? x.periodTimes : (x.dayTimes || {})[S.timeDay];
       if (arr) arr[+p] = Object.assign({ start: '', end: '' }, arr[+p], { [k]: el.value });
+      keepSchoolDraft();
     }
   });
   main.addEventListener('keydown', (e) => {
@@ -1690,8 +1864,8 @@ function wireEvents() {
     if (e.key === 'F1' && e.ctrlKey) { e.preventDefault(); ACTIONS.contextHelp(); return; }
     if (e.key === "F1") { e.preventDefault(); if (!$('#helpDlg').open) ACTIONS.openGuide(); return; }
     if (e.altKey && !e.ctrlKey && e.code === "KeyL") { e.preventDefault(); ACTIONS.toggleLang(); const lt = document.getElementById("langToggle"); if (document.activeElement === document.body && lt) lt.focus(); return; }
-    if (e.altKey && !e.ctrlKey && /^Digit[0-9]$/.test(e.code)) {
-      const k = e.code.slice(5);
+    if (e.altKey && !e.ctrlKey && /^(Digit[0-9]|KeyE)$/.test(e.code)) {
+      const k = e.code.slice(-1);
       const item = NAV.find((n) => n[3] === k);
       if (item) { e.preventDefault(); setView(item[0]); }
     } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'z' && S.view === 'timetable' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
@@ -1783,6 +1957,113 @@ window.__smoke = async () => {
     out.schoolFridayPicker = !!$('#sc_tday');
     $('#wk_frisun').click();
     out.friSunDays = S.draft.workingDays.map(dayName).join(',') + ' / radio kept: ' + $('#wk_frisun').checked;
+    // HS has its own timings: set them on the page, save, generate, look everywhere
+    {
+      const keepD = clone(D), keepSub = clone(S.sub), keepNow = S.now;
+      const tick = (id, v = true) => { const el = $('#' + id); el.checked = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+      const type = (id, v) => { const el = $('#' + id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      D = PR.demoData();
+      setView('school');
+      const r = (out.sections = { offByDefault: !$('#sc_secs').checked && !$('#sc_tsec') });
+      tick('sc_secs');
+      tick('sc_sec_HS');
+      r.lastMustStayCommon = $('#sc_sec_UP').disabled;
+      type('sc_secper', '8');
+      type('pt_7_s', '16:00');
+      r.warnsMissing = !!$('#timesH ~ .msg.warn');
+      $('#ft_start').value = '09:00'; $('#ft_len').value = '40';
+      ACTIONS.fillTimes();
+      tick('sc_secs', false); tick('sc_secs'); tick('sc_sec_HS');
+      r.untickKept = S.draft.sectionTimes.HS.periods === 8 && S.draft.sectionTimes.HS.periodTimes[0].start === '09:00';
+      ACTIONS.saveSchool();
+      r.saved = hasSections() && nPer() === 8 && clPer(D.classes.find((c) => c.level === 'UP').id) === 7 && !D.drafts.school;
+      const res = await runSolver(SamayamSolver.buildInput(D), { timeLimitMs: 8000, seed: 5 });
+      D.timetable.cells = res.cells;
+      r.generated = res.unplacedCount === 0 && SamayamSolver.findClashes(D).list.length === 0;
+      const mixed = D.teachers.find((x) => teacherLevel(x.id) === null);
+      r.mixedTeacher = !!mixed;
+      setView('timetable', { mode: 'teacher', target: mixed.id });
+      r.timeInCell = /\d\d:\d\d–\d\d:\d\d: /.test($('#main table.tt').textContent);
+      const up = D.classes.find((c) => c.level === 'UP'), hs = D.classes.find((c) => c.level === 'HS');
+      setView('timetable', { mode: 'class', target: hs.id }); const a = $$('#main table.tt thead th').length;
+      setView('timetable', { mode: 'class', target: up.id }); r.columns = a === 9 && $$('#main table.tt thead th').length === 8;
+      r.gridFocus = !!$('td[data-cell][tabindex="0"]');
+      const n1 = nowInfo(new Date(2026, 10, 24, 9, 10), 'HS'), n2 = nowInfo(new Date(2026, 10, 24, 9, 10), 'UP');
+      r.now = n1.state + '/' + n2.state;
+      r.texts = [];
+      for (const mode of ['school', 'class', 'teacher']) for (const period of ['auto', '7', '2']) { S.now = { mode, target: mode === 'teacher' ? mixed.id : mode === 'class' ? hs.id : '', day: '1', period }; setView('now'); r.texts.push($('#nowOut').textContent.length); }
+      S.now = { mode: 'school', target: '', day: 'auto', period: 'auto' };
+      r.print = masterPrint().split('<table>').length - 1 === nDays() * 2 && !/undefined|NaN/.test(masterPrint() + ttTablePrint('teacher', mixed.id) + JSON.stringify(timetableSheets()));
+      S.sub.date = '2026-11-24'; S.sub.absences = [{ teacherId: mixed.id, session: 'full', periods: [], note: '' }];
+      S.sub.rows = SamayamSub.plan(D, S.sub.date, S.sub.absences).rows;
+      setView('substitution');
+      r.subText = !/undefined|NaN/.test(subText(S.sub.date, S.sub.rows, S.sub.absences)) && S.sub.rows.length;
+      for (const v of ['dashboard', 'teachers', 'allocation', 'reports']) setView(v);
+      setView('school'); tick('sc_lv_UP', false); ACTIONS.saveSchool();
+      r.onlyHS = !hasSections() && D.school.periodsPerDay === 8 && D.school.periodTimes[0].start === '09:00';
+      D = keepD; S.sub = keepSub; S.now = keepNow;
+      setView('school');
+    }
+    // Exam duty: create, make, sudden leave, print, all through the page itself
+    {
+      const set = (id, v) => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = v; else el.value = v; };
+      setView('exam');
+      const noPlan = !!$('#exNewD[open]');
+      set('exn_name', 'Onam exam UP'); set('exn_from', '2026-08-13'); set('exn_to', '2026-08-20'); set('exn_am', '5'); set('exn_pm', '4'); set('exn_lv_UP', true);
+      ACTIONS.exCreate();
+      const p = D.exams[0];
+      const dates = p.days.map((d) => d.date.slice(8)).join(',');
+      const teachers = p.members.length;
+      CHANGES.exMem({ value: 'leader', dataset: { t: p.members[0].t, k: 'role' } });
+      CHANGES.exMem({ value: 'none', dataset: { t: p.members[1].t, k: 'off' } });
+      await ACTIONS.exMake();
+      const focusList = document.activeElement.id;
+      const r = SamayamExam.review(p);
+      const first = p.roster.days['2026-08-13'].am.rooms[0].t;
+      $('#exa_t').value = first;
+      ACTIONS.exAbsent();
+      const slot = p.roster.days['2026-08-13'].am.rooms[0];
+      const replaced = slot.orig === first && !!slot.t && slot.t !== first;
+      ACTIONS.exBack($('[data-act="exBack"]')); ACTIONS.exBack($('[data-act="exBack"]'));
+      const back = p.roster.days['2026-08-13'].am.rooms[0].t === first && !$('[data-act="exBack"]');
+      $('#exTeachD').open = true;
+      $(`#exm_${p.members[2].t}_sess`).focus();
+      render(false);
+      const keepsOpen = $('#exTeachD').open && document.activeElement.id === `exm_${p.members[2].t}_sess`;
+      const unl = $$('#main input, #main select').filter((el) => !el.closest('label') && !el.getAttribute('aria-label')).length;
+      out.exam = JSON.stringify({ noPlan, dates, teachers, review: r, focusList, replaced, back, keepsOpen, unlabeled: unl, text: exText(p, '2026-08-13').split('\n').length, pages: (exPrintHtml(p, 'all').match(/class="page"/g) || []).length, sheets: exSheets(p).length });
+    }
+    // Unfinished entries: kept on another page and after a restart, gone once saved or discarded
+    {
+      const type = (el, v) => { el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      setView('school');
+      type($('#sc_place'), 'Draft place');
+      type($('#div_8'), '5');
+      setView('teachers');
+      type($('#nt_name'), 'Draft Teacher');
+      $('input[name="nt_subj"]').click();
+      setView('dashboard');
+      const onDash = $$('#main .msg.warn [data-nav]').length;
+      D = migrate(JSON.parse(JSON.stringify(D))); window.D = D; // as after closing and opening the app
+      setView('school');
+      const school = $('#sc_place').value === 'Draft place' && $('#div_8').value === '5' && D.school.place !== 'Draft place';
+      $('#wk_satsun').click(); // redraws the page
+      const redraw = $('#div_8').value === '5' && document.activeElement.id !== 'body';
+      ACTIONS.saveSchool();
+      const saved = D.school.place === 'Draft place' && !D.drafts.school;
+      setView('teachers');
+      const teacher = $('#nt_name').value === 'Draft Teacher' && $('input[name="nt_subj"]').checked;
+      const n = D.teachers.length;
+      ACTIONS.addTeacher();
+      const added = D.teachers.length === n + 1 && $('#nt_name').value === '' && !$('[data-act="discardDraft"]');
+      D.teachers.pop();
+      setView('school');
+      const p = ACTIONS.discardDraft($('[data-form="divisions"]'));
+      $('#dlg button[value="ok"]').click();
+      await p;
+      const discarded = $('#div_8').value !== '5' && !draftPlaces().length;
+      out.drafts = JSON.stringify({ onDash, school, redraw, saved, teacher, added, discarded });
+    }
     // Tab out of a changed number field: focus must land on the next field, not jump back
     setView('allocation');
     const pw = $('input[data-change="lessonPw"]');
@@ -1917,6 +2198,54 @@ window.__smoke = async () => {
     $('#helpFull').click();
     for (let k = 0; k < 60 && !(document.activeElement && document.activeElement.id === wantId); k++) await new Promise((r) => setTimeout(r, 50));
     out.help_openFull = `view=${S.view} dialogOpen=${$('#helpDlg').open} focusOnPart=${document.activeElement && document.activeElement.id === wantId}`;
+    // section timings and exam duty: every part opens its own help, in all four guides
+    {
+      const keepD = clone(D), keepSub = clone(S.sub);
+      const sec = () => { setView('school'); };
+      const ex = () => { setView('exam'); $$('#main details').forEach((d) => (d.open = true)); };
+      const set = (id, v) => { const el = $('#' + id); if (el.type === 'checkbox') el.checked = v; else el.value = v; };
+      D = PR.demoData();
+      setView('school');
+      for (const id of ['sc_secs', 'sc_sec_HS']) { $('#' + id).checked = true; $('#' + id).dispatchEvent(new Event('change', { bubbles: true })); }
+      ACTIONS.saveSchool();
+      const cases = [];
+      const add = (go, sel, en, ml) => cases.push({ go, sel, en, ml });
+      const SEC = ['Sections with different', 'സമയം വ്യത്യാസമുള്ള വിഭാഗങ്ങൾ'];
+      add(sec, '#sc_secs', ...SEC); add(sec, '#sc_sec_HS', ...SEC); add(sec, '#sc_tsec', ...SEC); add(sec, '#sc_secper', ...SEC); add(sec, '#sc_seclunch', ...SEC);
+      add(sec, '#sc_tday', 'One day with different', 'വെള്ളിയാഴ്ച');
+      add(ex, '#exn_name', '.1 '); add(ex, '#exNewD > summary', '.1 ');
+      const p = (() => { setView('exam'); set('exn_name', 'X'); set('exn_from', '2026-08-13'); set('exn_to', '2026-08-14'); set('exn_am', '3'); set('exn_lv_UP', true); ACTIONS.exCreate(); return D.exams[0]; })();
+      await ACTIONS.exMake();
+      const m = p.members[2].t;
+      [['#exd_2026-08-13_am', '.2 '], ['#exd_new', '.2 '], ['#exs_reserve', 'Reserve, off', 'റിസർവ്, ഓഫ്'], ['#exs_roomNames', 'Reserve, off', 'റിസർവ്, ഓഫ്'],
+        ['#exTeachD > summary', '.3 '], [`#exm_${m}_role`, '.3 '], ['#exm_new', '.3 '], ['#exMakeBtn', '.4 '], ['#ex_date', '.5 '], ['#exr_am_0', '.5 '],
+        ['#exa_t', '.6 '], ['[data-act="exAbsent"]', '.6 '], ['[data-help="exam.print"] button', '.7 '], ['#exChartD > summary', '.8 '], ['[data-act="exDelete"]', '.9 ']]
+        .forEach(([sel, en, ml]) => add(ex, sel, en, ml));
+      const bad = [];
+      let n = 0;
+      for (const lang of ['ml', 'en']) for (const sr of [true, false]) {
+        if (I18N.getLang() !== lang) ACTIONS.toggleLang();
+        S.srOverride = sr;
+        for (const c of cases) {
+          c.go();
+          const el = $(c.sel), want = (lang === 'ml' && c.ml) || c.en;
+          if (!el) { bad.push(`${c.sel} missing`); continue; }
+          el.focus();
+          ctrlF1();
+          for (let k = 0; k < 40 && !$('#helpDlg').open; k++) await new Promise((res) => setTimeout(res, 25));
+          const h = $('#helpDlg').querySelector('h2, h3, h4');
+          const num = want[0] === '.' ? (sr ? '20' : '19') + want : want;
+          if (!h || !h.textContent.includes(num) || document.activeElement !== h) bad.push(`${lang} ${sr ? 'keys' : 'mouse'} ${c.sel}: ${h && h.textContent}`);
+          $('#helpDlg').close();
+          await new Promise((res) => setTimeout(res, 10));
+          if (document.activeElement !== el) bad.push(`${c.sel}: focus not back`);
+          n++;
+        }
+      }
+      out.helpNewParts = { checked: n, wrong: bad };
+      D = keepD; S.sub = keepSub; S.draft = null;
+      setView('dashboard');
+    }
     S.srOverride = null;
     // What's new after an update: shown once, in the app's language, then not again
     for (const lang of ['ml', 'en']) {

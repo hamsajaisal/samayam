@@ -4,6 +4,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   loadData: () => ipcRenderer.invoke('data:load'),
   saveData: (json) => ipcRenderer.invoke('data:save', json),
+  // waits until the file is written; used only while the window is closing
+  saveDataSync: (json) => ipcRenderer.sendSync('data:saveSync', json),
   info: () => ipcRenderer.invoke('app:info'),
   openDataFolder: () => ipcRenderer.invoke('app:openDataFolder'),
   readGuide: (lang, kind) => ipcRenderer.invoke('guide:read', lang, kind),

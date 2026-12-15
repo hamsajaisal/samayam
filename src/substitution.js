@@ -6,6 +6,7 @@
  */
 (function (root) {
   'use strict';
+  const T = typeof module !== 'undefined' && module.exports ? require('./timing.js') : root.SamayamTiming;
 
   function pad(n) { return String(n).padStart(2, '0'); }
   const classIdsOf = (l) => (l.classIds && l.classIds.length ? l.classIds : [l.classId]);
@@ -21,9 +22,10 @@
     return school.workingDays.indexOf(parseDate(ds).getDay());
   }
 
-  function absentPeriods(abs, school) {
-    const P = school.periodsPerDay;
-    const L = Math.min(P, Math.max(1, +school.lunchAfter || Math.ceil(P / 2)));
+  // Periods missed, as period numbers of a class of this level.
+  function absentPeriods(abs, school, level) {
+    const P = T.periodsOf(school, level);
+    const L = T.lunchOf(school, level);
     const range = (a, b) => { const r = []; for (let i = a; i < b; i++) r.push(i); return r; };
     if (abs.session === 'am') return range(0, L);
     if (abs.session === 'pm') return range(L, P);
@@ -33,20 +35,30 @@
 
   function createContext(data, ds, absences) {
     const school = data.school;
-    const P = school.periodsPerDay;
+    const P = T.gridPeriods(school);
     const d = dayIndexFor(school, ds, data.specialDays);
     const minFreeOf = (t) => (t.minFree === '' || t.minFree === null || t.minFree === undefined ? (+school.minFreePerDay || 0) : +t.minFree || 0);
     const lessons = {};
     data.lessons.forEach((l) => (lessons[l.id] = l));
-    const absentAt = {};
+    const level = {};
+    data.classes.forEach((c) => (level[c.id] = c.level));
+    const absOf = {};
     const noteOf = {};
+    const absCache = {};
     for (const a of absences) {
-      absentAt[a.teacherId] = new Set(absentPeriods(a, school));
+      absOf[a.teacherId] = a;
       noteOf[a.teacherId] = a.note || '';
     }
-    // what every teacher teaches today, per period
+    // is the teacher on leave in period p of a class of this level?
+    const isAbsent = (t, lv, p) => {
+      if (!absOf[t]) return false;
+      const k = t + '|' + T.groupOf(school, lv);
+      return (absCache[k] = absCache[k] || new Set(absentPeriods(absOf[t], school, lv))).has(p);
+    };
+    const atOnce = (l1, p1, l2, p2) => T.overlap(school, d, l1, p1, l2, p2);
+    // what every teacher teaches today: [{ lv, p, classId, lessonId }]
     const busy = {};
-    data.teachers.forEach((t) => (busy[t.id] = new Array(P).fill(null)));
+    data.teachers.forEach((t) => (busy[t.id] = []));
     const cells = data.timetable.cells || {};
     if (d >= 0) {
       for (const c of data.classes) {
@@ -54,7 +66,7 @@
         for (let p = 0; p < P; p++) {
           const l = row[p] && lessons[row[p]];
           if (!l) continue;
-          for (const t of l.teacherIds || []) if (busy[t]) busy[t][p] = { classId: c.id, lessonId: l.id };
+          for (const t of l.teacherIds || []) if (busy[t]) busy[t].push({ lv: c.level, p, classId: c.id, lessonId: l.id });
         }
       }
     }
@@ -66,7 +78,7 @@
       if (dt < since || dt >= ds) continue;
       for (const r of data.substitutions[dt] || []) if (r.subTeacherId) recent[r.subTeacherId] = (recent[r.subTeacherId] || 0) + 1;
     }
-    const unavailable = (t, p) => (t.unavailable || []).includes(d + '-' + p);
+    const unavailable = (t, lv, p) => d >= 0 && T.unavailable(school, t, d, lv, p);
 
     function initialRows() {
       const rows = [];
@@ -79,7 +91,7 @@
           if (!l) continue;
           for (const t of l.teacherIds || []) {
             const key = l.id + '|' + p + '|' + t;
-            if (absentAt[t] && absentAt[t].has(p) && !seen.has(key)) {
+            if (isAbsent(t, c.level, p) && !seen.has(key)) {
               seen.add(key);
               const cids = classIdsOf(l);
               rows.push({ period: p, classId: cids[0], classIds: cids, lessonId: l.id, subjectId: l.subjectId, absentTeacherId: t, subTeacherId: null, note: noteOf[t] || '' });
@@ -97,26 +109,28 @@
       const subAt = {}, subsToday = {};
       rows.forEach((r, i) => {
         if (i === idx || !r.subTeacherId) return;
-        (subAt[r.subTeacherId] = subAt[r.subTeacherId] || new Set()).add(r.period);
+        (subAt[r.subTeacherId] = subAt[r.subTeacherId] || []).push({ lv: level[(r.classIds || [r.classId])[0]], p: r.period });
         subsToday[r.subTeacherId] = (subsToday[r.subTeacherId] || 0) + 1;
       });
       const rowClasses = row.classIds || [row.classId];
+      const lv = level[rowClasses[0]];
       const isClassTeacher = (tid) => data.classes.some((c) => rowClasses.includes(c.id) && c.classTeacherId === tid);
       const limit = +school.maxSubsPerDay || 99;
       const out = [];
       for (const t of data.teachers) {
-        if (absentAt[t.id] && absentAt[t.id].has(p)) continue;
-        const own = busy[t.id] ? busy[t.id][p] : null;
-        const subBusy = subAt[t.id] && subAt[t.id].has(p);
-        const free = !own && !subBusy && !unavailable(t, p);
+        if (isAbsent(t.id, lv, p)) continue;
+        const own = busy[t.id].filter((b) => atOnce(b.lv, b.p, lv, p)).pop() || null;
+        const subs = subAt[t.id] || [];
+        const subBusy = subs.some((b) => atOnce(b.lv, b.p, lv, p));
+        const free = !own && !subBusy && !unavailable(t, lv, p);
         const reasons = [];
         let s = 100;
         if (rowClasses.some((c) => teachClass.has(t.id + '|' + c))) { s += 30; reasons.push('teachesClass'); }
         if ((t.subjects || []).includes(row.subjectId)) { s += 20; reasons.push('sameSubject'); }
         if (isClassTeacher(t.id)) { s += 10; reasons.push('classTeacher'); }
-        const isBusy = (q) => q >= 0 && q < P && ((busy[t.id] && busy[t.id][q] && !(absentAt[t.id] && absentAt[t.id].has(q))) || (subAt[t.id] && subAt[t.id].has(q)));
-        let load = 0;
-        for (let q = 0; q < P; q++) if (isBusy(q)) load++;
+        const todays = busy[t.id].filter((b) => !isAbsent(t.id, b.lv, b.p)).concat(subs);
+        const isBusy = (q) => q >= 0 && q < P && todays.some((b) => atOnce(b.lv, b.p, lv, q));
+        const load = new Set(todays.map((b) => T.groupOf(school, b.lv) + '|' + b.p)).size;
         s -= load * 5;
         const rec = recent[t.id] || 0;
         s -= rec * 3;
@@ -125,7 +139,7 @@
         const overLimit = today >= limit;
         if (overLimit) { s -= 200; reasons.push('overLimit'); }
         // taking this period would leave fewer free periods than the minimum
-        const noFree = free && load + 1 > P - minFreeOf(t);
+        const noFree = free && load + 1 > T.teacherPeriods(data, t.id) - minFreeOf(t);
         if (noFree) { s -= 300; reasons.push('noFreeLeft'); }
         out.push({ teacherId: t.id, free, score: s, reasons, loadToday: load, subsToday: today, recent: rec, busyWith: own ? own.classId : (subBusy ? 'sub' : null), overLimit, noFree });
       }
@@ -150,7 +164,7 @@
       return rows;
     }
 
-    return { dayIndex: d, initialRows, evaluate, autoAssign, absentAt };
+    return { dayIndex: d, initialRows, evaluate, autoAssign };
   }
 
   function plan(data, ds, absences) {

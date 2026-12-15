@@ -7,6 +7,7 @@
  */
 (function (root) {
   'use strict';
+  const T = typeof module !== 'undefined' && module.exports ? require('./timing.js') : root.SamayamTiming;
 
   const LEVELS = {
     LP: { label: 'Lower Primary (LP)', standards: ['1', '2', '3', '4'] },
@@ -112,6 +113,8 @@
         { start: '13:45', end: '14:30' }, { start: '14:30', end: '15:15' },
         { start: '15:15', end: '16:00' }
       ],
+      dayTimes: {}, // weekday number -> own timings, e.g. Friday
+      sectionTimes: {}, // LP / UP / HS / HSS with their own timings, see timing.js
       maxSubsPerDay: 2,
       minFreePerDay: 1,
       fairnessDays: 30,
@@ -133,6 +136,8 @@
       leaves: [],
       substitutions: {},
       specialDays: {},
+      exams: [], // exam duty plans, see exam.js
+      drafts: {}, // half-finished form entries: { school, forms: { teacher: {...}, ... } }
       settings: { lang: 'en', theme: 'system', fontScale: 100, autoUpdate: true }
     };
   }
@@ -151,7 +156,7 @@
   // Adds the preset subjects of a class as lessons (without teachers).
   function applyPlanToClass(data, cls) {
     const days = data.school.workingDays.length;
-    const slots = days * data.school.periodsPerDay;
+    const slots = days * T.periodsOf(data.school, cls.level);
     const plan = scalePlan(planFor(cls.level, cls.stream), slots);
     for (const [name, short, pw] of plan) {
       const s = ensureSubject(data, name, short);

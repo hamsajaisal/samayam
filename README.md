@@ -24,6 +24,7 @@ Samayam is a free, open-source Windows app for schools. It works with screen rea
 - **Minimum free (leisure) periods per teacher per day**: default 1, can be changed per teacher. The generator and the substitution planner both respect it.
 - **Part-time / specialist teachers** (Music, Drawing, PE): tick the days they come to the school.
 - **Different timings on some days**: for example, Friday can start at 9:30 while other days start at 10:00, or have a longer lunch break. Set it in School Profile → Periods and timings.
+- **Different timings for sections**: LP, UP, HS and HSS can each have their own timings and number of periods. Clashes and free teachers are found by the real time, not the period number.
 - **Type-or-choose boxes** for picking a class or teacher: type "8b" or "Sree", or pick from the list.
 - **Weekly holidays**: Saturday & Sunday (most schools), Friday & Sunday, Sunday only, or any days you tick.
 - **Special days**:
@@ -54,6 +55,11 @@ Samayam is a free, open-source Windows app for schools. It works with screen rea
   - Each substitute can be changed by hand.
   - An optional "work for the class" note goes with the message.
 - **Share** the substitution list on WhatsApp, copy it as text, or save it as `Substitution_YYYY-MM-DD.pdf`.
+- **Exam duty**:
+  - Enter the exam dates and rooms; the app shares out room duty, reserves and off days equally.
+  - Exam wing with a leader, forenoon-only or afternoon-only teachers, and fixed off days.
+  - Finds a replacement for sudden leave on an exam day.
+  - Lists with a signature column (PDF), teacher chart, Excel and WhatsApp.
 - **Now view**: what is happening now in a class, for a teacher, or in the whole school, including today's substitutions and which teachers are free.
 - **Today dashboard** and a setup checklist.
 - **Reports**: substitutions per teacher, leave taken, periods lost per class, and teacher workload. Reports export to Excel or PDF.
@@ -61,6 +67,7 @@ Samayam is a free, open-source Windows app for schools. It works with screen rea
   - Teachers list and timetables.
   - Templates included.
   - Exported files can be imported again.
+- **Unfinished entries are kept** when you change the page or close the app.
 - **Backup and restore** of everything in one file.
 - **Interface**: English and Malayalam; light, dark and high-contrast themes; adjustable text size.
 
@@ -72,7 +79,8 @@ Samayam is a free, open-source Windows app for schools. It works with screen rea
 - The timetable is an ARIA grid: screen readers read the day and period headers with each cell.
 - A list view is also available for the timetable.
 - Native dialogs keep focus inside them while open.
-- Alt+1 … Alt+0 jumps between sections.
+- Alt+1 … Alt+0 jumps between sections; Alt+E opens Exam Duty.
+- Ctrl+F1 opens help for the part of the screen you are in.
 
 ## Install
 
@@ -122,11 +130,11 @@ If the build fails with "Cannot create symbolic link", extract electron-builder'
 ### Publishing a release (so installed copies update themselves)
 
 1. Raise `"version"` in `package.json`, for example 1.5.0 → 1.5.1.
-2. Write the release notes in a file, for example `notes.md`.
+2. Write the changes in `docs/WHATS_NEW.md` under `## 1.5.1`, in Malayalam and English.
 3. Run:
 
    ```powershell
-   npm run release -- notes.md
+   npm run release
    ```
 
    This runs the tests, builds, and creates the GitHub release `v1.5.1`. The release includes `Samayam-Setup-*.exe`, its `.blockmap`, `latest.yml` (which the in-app updater reads) and `Samayam-Portable-*.exe`. It needs the GitHub CLI (`gh`) to be logged in.

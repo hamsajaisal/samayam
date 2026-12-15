@@ -1,6 +1,6 @@
 /* Runs the timetable generator off the UI thread so the app stays responsive. */
 /* global SamayamSolver */
-importScripts('solver.js');
+importScripts('timing.js', 'solver.js');
 self.onmessage = function (e) {
   try {
     const result = SamayamSolver.generateTimetable(e.data.input, e.data.opts);

@@ -23,6 +23,8 @@
     // School Profile
     'school.basic': ['6.1', '6.1'],
     'school.times': ['6.2', '6.2'],
+    'school.sections': ['6.2>Sections with different timings|സമയം വ്യത്യാസമുള്ള വിഭാഗങ്ങൾ', '6.2>Sections with different timings|സമയം വ്യത്യാസമുള്ള വിഭാഗങ്ങൾ'],
+    'school.daytimes': ['6.2>One day with different timings|ഒരു ദിവസം മാത്രം സമയം', '6.2>One day with different timings|ഒരു ദിവസം മാത്രം സമയം'],
     'school.classes': ['6.3', '6.3'],
     'school.special': ['6.4', '6.4'],
     // Teachers
@@ -50,6 +52,19 @@
     'sub.absent': ['10.2', '10.2'],
     'sub.result': ['10.3', '10.3'],
     'sub.share': ['10.4', '10.4'],
+    // Exam Duty
+    exam: ['20', '19'],
+    'exam.new': ['20.1', '19.1'],
+    'exam.days': ['20.2', '19.2'],
+    'exam.reserve': ['20.2>Reserve, off days|റിസർവ്, ഓഫ്', '19.2>Reserve, off days|റിസർവ്, ഓഫ്'],
+    'exam.teachers': ['20.3', '19.3'],
+    'exam.make': ['20.4', '19.4'],
+    'exam.messages': ['20.4>Messages after|സന്ദേശങ്ങൾ', '19.4>Messages after|സന്ദേശങ്ങൾ'],
+    'exam.day': ['20.5', '19.5'],
+    'exam.leave': ['20.6', '19.6'],
+    'exam.print': ['20.7', '19.7'],
+    'exam.chart': ['20.8', '19.8'],
+    'exam.more': ['20.9', '19.9'],
     // Import / Export
     'data.excel': ['14>Excel', '14>Excel'],
     'data.backup': ['14>Backup', '14>Backup'],
@@ -65,6 +80,7 @@
     atH: 'teachers.add',
     alH: 'alloc.class', sgH: 'alloc.std', cbH: 'alloc.combined', sbH: 'alloc.subjects',
     absH: 'sub.absent', subRes: 'sub.result',
+    exNew: 'exam.new', exDates: 'exam.days', exTeach: 'exam.teachers', exMake: 'exam.make', exDayH: 'exam.day', exChartH: 'exam.chart',
     d1: 'data.excel', d2: 'data.backup', d3: 'data.demo',
     kbH: 'settings.keys', updH: 'settings.updates', abH: 'settings.about'
   };

@@ -94,7 +94,7 @@ ipcMain.handle('data:load', async () => {
   }
 });
 
-ipcMain.handle('data:save', async (_e, json) => {
+function writeData(json) {
   if (SMOKE) return true;
   const file = dataFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -103,6 +103,11 @@ ipcMain.handle('data:save', async (_e, json) => {
   if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
   fs.renameSync(tmp, file);
   return true;
+}
+ipcMain.handle('data:save', async (_e, json) => writeData(json));
+// Last save while the window closes: an async save could be lost there.
+ipcMain.on('data:saveSync', (e, json) => {
+  try { e.returnValue = writeData(json); } catch (err) { console.error(err); e.returnValue = false; }
 });
 
 ipcMain.handle('app:info', async () => ({

@@ -1,5 +1,19 @@
 # What's new – പുതിയ മാറ്റങ്ങൾ
 
+## 2.0.0
+
+### മലയാളം
+
+- എക്സാം ഡ്യൂട്ടി (Alt+E): റൂം ഡ്യൂട്ടി, റിസർവ്, ഓഫ് എന്നിവ ആപ്പ് തീരുമാനിക്കും. പെട്ടെന്നുള്ള ലീവിന് പകരം ആളെയും കണ്ടെത്തും.
+- LP, UP, HS, HSS വിഭാഗങ്ങൾക്ക് വേറെ വേറെ സമയം നൽകാം.
+- പകുതി നൽകിയ വിവരങ്ങൾ ഇനി നഷ്ടപ്പെടില്ല; പിന്നീട് തുടരാം.
+
+### English
+
+- Exam Duty (Alt+E): the app arranges room duty, reserves and off days, and finds a replacement for sudden leave.
+- LP, UP, HS and HSS can have different timings.
+- Half-filled forms are no longer lost; you can continue later.
+
 ## 1.7.0
 
 ### മലയാളം

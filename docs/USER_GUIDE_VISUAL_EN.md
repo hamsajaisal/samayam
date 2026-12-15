@@ -30,6 +30,7 @@ This guide is for people who look at the screen and work with a **mouse or a lap
 16. [Daily use – an example](#16-daily-use--an-example)
 17. [A few keyboard shortcuts that save time](#17-a-few-keyboard-shortcuts-that-save-time)
 18. [Common questions and problems](#18-common-questions-and-problems)
+19. [Exam Duty](#19-exam-duty)
 
 ---
 
@@ -51,6 +52,8 @@ When a teacher is on leave, someone has to go to that teacher's classes. Often n
 - **Substitution:** enter who is on leave and the app shares the work **fairly** among free teachers. Share the list on **WhatsApp** or print it as a **PDF**.
 - **Now:** who is in which class right now, and who is free.
 - **Reports:** substitutions taken, leave taken, periods lost per class.
+- **Different timings for sections:** LP, UP, HS and HSS can have their own timings and number of periods. Clashes are found by the real time.
+- **Exam duty:** give the dates and rooms, and the app shares out room duty, reserves and off days equally, and finds a replacement for sudden leave.
 - **Also:** English / Malayalam interface; light, dark and high-contrast themes; adjustable text size.
 
 ### Privacy
@@ -95,7 +98,7 @@ Free software under the MIT licence. Source code: <https://github.com/hamsajaisa
 - **At the very top:** the ⏰ icon and the name **"Samayam"**, with your school's name in small letters below.
 - **Language button (🌐):** below that, a button with a thin white border. When the app is in English it says "മലയാളം"; when it is in Malayalam it says "English". Click it to switch ([see below](#changing-the-language)).
 - **New version button:** only when a new version is available, an orange-bordered **"⬆️ New version …"** button appears below the language button.
-- **Main menu:** eleven buttons. Each has a picture (icon) on the left and, on the right in faint letters, its keyboard shortcut:
+- **Main menu:** twelve buttons. Each has a picture (icon) on the left and, on the right in faint letters, its keyboard shortcut:
 
 | Icon | Menu (English) | In Malayalam | What for |
 |---|---|---|---|
@@ -103,6 +106,7 @@ Free software under the MIT licence. Source code: <https://github.com/hamsajaisa
 | 🕒 | Now | ഇപ്പോൾ | Who is where right now |
 | 🔁 | Leave & Substitution | ലീവ് & സബ്സ്റ്റിറ്റ്യൂഷൻ | Record leave, choose substitutes |
 | 📅 | Timetable | ടൈം ടേബിൾ | Create, change and print the timetable |
+| 📝 | Exam Duty | എക്സാം ഡ്യൂട്ടി | Room duty, reserves and off days in exams |
 | 📚 | Classes & Subjects | ക്ലാസുകളും വിഷയങ്ങളും | Each class's subjects, periods and teachers |
 | 👩‍🏫 | Teachers | അധ്യാപകർ | Add and edit teachers |
 | 🏫 | School Profile | സ്കൂൾ പ്രൊഫൈൽ | School details, timings, classes |
@@ -153,6 +157,7 @@ After each action a small box at the **bottom right of the screen** says what ha
 
 - **Most places have no "Save" button and do not need one.** Change a box and click anywhere outside it, or press Enter, and it is saved. Choosing from a list or clicking a checkbox saves at once.
 - **Exceptions:** in the **School Profile** form click the blue "Save school profile" button, and in **dialogs** click "Save".
+- **Unfinished entries:** Half-filled forms (School Profile, number of divisions, Add teacher and so on) are not lost. Go to another page, or close and reopen the app, and continue where you stopped. If you don't want them, use the "Discard these entries" button.
 - Every change is written to the computer at once. There is no "Do you want to save?" question when you close the app.
 
 ### Dialogs (pop-up windows)
@@ -206,7 +211,8 @@ The app remembers the language. In Malayalam the menu, headings and main buttons
 ### Reading this guide inside the app
 
 - Click **📖 User guide** in the menu, or press **F1**.
-- **Ctrl+F1 – help for where you are:** click a box or button, then press Ctrl+F1, and only the part of the guide about it opens in a dialog. For example, click a cell of the timetable grid and press Ctrl+F1 to get "9.3 Reading the grid". It works on every page. **Close** (or Esc) closes it; **"Open full guide"** opens the whole guide at that part.
+- **Ctrl+F1 – help for where you are:** click a box or button, then press Ctrl+F1, and only the part of the guide about it opens in a dialog. For example, click a cell of the timetable grid and press Ctrl+F1 to get "9.3 Reading the grid". In Exam Duty, "19.6" under Sudden leave and "19.3" in the table of teachers; on the section timings in School Profile, just the part about them. It works on every page. **Close** (or Esc) closes it; **"Open full guide"** opens the whole guide at that part.
+- **Only the keyboard shortcuts:** they are all in [section 17](#17-a-few-keyboard-shortcuts-that-save-time), and also in a table on the **Settings** page (Alt+0).
 - Click any link in "Contents" at the top to jump to that section.
 - Three buttons at the top of the guide:
   - **"മലയാളം ഗൈഡ്" / "English guide"** – change only the language of the guide.
@@ -308,7 +314,9 @@ Enter when each period starts and ends. The **Now** page, substitution messages 
 
 **The timings table:** one row per period, with **Starts** and **Ends** time boxes. To change just one time, click that box and type.
 
-**When one day, such as Friday, has different timings** – for example a longer lunch break, or an earlier start:
+#### One day with different timings (such as Friday)
+
+For example, the other days start at 10:00 and Friday starts at 9:30, or Friday has a longer lunch break.
 
 1. Make sure the **"Timings for"** list shows **"Normal days"** and enter the normal timings.
 2. Click the same list and choose **Friday**.
@@ -317,7 +325,45 @@ Enter when each period starts and ends. The **Now** page, substitution messages 
 5. Days with their own timings show "Friday – own timings" in the list. In the timetable grid, "own timings" appears in small letters under that day's name.
 6. To go back to the normal timings, untick the checkbox.
 
-**Finally:** click the blue **"Save school profile"** button at the very bottom of the form. "Saved." appears at the bottom right. If you go to another page without clicking it, the changes in this form are lost.
+#### Sections with different timings (LP, UP, HS, HSS)
+
+**If everyone in your school has the same timings, skip this.** You do not have to do anything. If the school has only one section, this choice is not shown at all.
+
+Use it when, for example, UP and HS start, have lunch or finish at different times, or have a different number of periods.
+
+**Example:** UP has 7 periods from 10:00 to 4:00. HS has 8 periods from 9:30 to 4:30.
+
+1. First enter the timings used by most sections, as explained above. These are the **common timings**. In the example: the UP timings.
+2. Under the heading "Periods and timings", click to tick **"Some sections have different timings"**.
+3. A box **"Sections with their own timings"** appears, with a checkbox for each section. Tick only the section that differs. In the example: High School.
+4. A copy of the common timings is now used for HS, so you change only what differs:
+   - **Periods per day – HS** – in the example, 8.
+   - **Lunch break after period – HS**.
+   - The start and end of each period in the table. "Fill timings automatically" also works, and fills only the HS timings.
+5. If Friday is different for HS too, choose Friday in the **"Timings for"** list, and change it as explained above. The Friday timings of HS and of the common timings are separate.
+6. Press **"Save school profile"**.
+7. Open the Timetable page and **generate the timetable again**.
+
+**Seeing or changing the timings later:** the **"Section"** list decides whose timings you see below: **"Common timings"** (with the names of those sections), or HS. If "Periods per day" at the top of the form is changed, that is for the common timings only.
+
+**Good to know:**
+
+- At least one section must use the common timings. So the last remaining checkbox cannot be ticked.
+- **Every period needs a start and an end time.** The app compares the time to see whether a teacher is in two sections at once. If a time is missing or wrong, a message with the section and the day appears. Until you correct it, the app compares the period numbers instead.
+- When you save, the app tells you if the present timetable has clashes with the new timings.
+- **If you untick a section by mistake**, tick it again. Its timings come back, as long as the app has not been closed.
+- If a section gets fewer periods than before, the periods at the end of its day are removed from the timetable.
+
+**What changes in the app after this:**
+
+- **Timetable:** a teacher of both UP and HS never gets two classes that overlap. The real time counts, not the period number. For example, HS period 4 (11:45–12:25) and UP period 5 (12:10–12:50) cannot be given to the same teacher ([section 9.2](#92-generating-the-timetable)).
+- **Substitution:** only teachers who are really free during those minutes are suggested.
+- **Now:** each section is shown in its own period.
+- **PDF, Excel and messages:** each class has its own times.
+
+#### Saving the timings
+
+**Finally:** click the blue **"Save school profile"** button at the very bottom of the form. "Saved." appears at the bottom right. Until you click it the changes are not used, but they are kept and you can continue later.
 
 ### 6.3 Classes and divisions
 
@@ -440,6 +486,8 @@ Click **Edit** in the teacher's row. A dialog opens:
 
 Finally click the blue **Save** at the bottom right of the dialog. **Cancel** closes it without changes.
 
+**If some sections have their own timings:** this table follows the common timings, and the time is written under each period number. In the other sections, the periods at the same time are avoided too.
+
 ---
 
 ## 8. Classes & Subjects
@@ -477,6 +525,8 @@ If every row is green at a glance, you are ready to generate the timetable.
 4. **Add subject** – add one more subject to this class: Subject list, Periods/week, **Add**.
 5. **"Copy this plan to other divisions"** – the button to the right of the Class box. Copies this class's subjects and period counts to the other divisions of the same standard (for example from 7A to 7B and 7C). Their teachers stay. It asks to confirm first.
 
+**If some sections have their own timings:** the weekly total is counted for each class from the number of periods of its own section. For example 35 for UP (5 × 7) and 40 for HS (5 × 8).
+
 ### 8.4 Periods per week by standard
 
 The easiest way to set the subjects of all standards together in one table.
@@ -504,6 +554,8 @@ The easiest way to set the subjects of all standards together in one table.
 6. Click the blue **"Create combined period"**.
 
 **Result:** the period is placed at the same time in all three classes, and those cells show 🔗 in the grid. If one group's teacher is on leave, only that group gets a substitution. Change it later with **Edit** in the card's table; remove it with the red **Delete**.
+
+**Classes of two sections with different timings** (for example 7A and 8A): they can sit together only in periods that start and end at exactly the same time in both sections. If there are too few such periods in the week, the app says so before generating.
 
 ### 8.6 All subjects
 
@@ -550,6 +602,8 @@ From top to bottom:
 6. **Locked (🔒) periods** stay where they are when you generate. Everything else is made fresh.
 7. Don't like the result? Click **↶ Undo** to get the previous timetable back.
 
+**If some sections have their own timings:** the app looks at the real time, not the period number, so a teacher never gets two classes that overlap even by a few minutes. After changing the timings in School Profile, always generate again.
+
 ### 9.3 Reading the grid
 
 - **Left column:** the days (Monday, Tuesday …). A day with its own timings shows "own timings: 09:00–09:40" in small letters under its name.
@@ -568,6 +622,8 @@ From top to bottom:
 | Uncoloured cell with a dashed border | Empty period |
 | Blue dashed border | A "picked" period (when swapping with the keyboard) |
 | Thick yellow border | The cell that is selected now |
+
+**If some sections have their own timings:** each class has as many columns as its own section has periods, with the times of that section. Clashes are found by time, so the clash list shows two periods with their times, for example "Period 4 (11:45–12:25) / Period 5 (12:10–12:50)".
 
 ### 9.4 Changing a period – double-click
 
@@ -610,6 +666,8 @@ Click the **Teacher** radio button next to **View by**, then choose a name in th
 - You cannot make changes in this view; it is for viewing.
 - To open the class in a cell: click that cell once and press **Enter** on the keyboard. That class's timetable opens, where you can make changes.
 
+**A teacher of two sections with different timings:** the same period number is not the same time in both. So the time is shown with every class, for example "10:35–11:15: 9A, Malayalam I". One cell can have two classes at different times; that is not a clash. A cell without a class reads "No class", not "Free", because the teacher may be in the other section at that time. For the day in time order, use the Now page → One teacher.
+
 ### 9.7 List view
 
 Tick **List view** and the grid is replaced by a heading for each day with a list of its periods. Each line ends with a **Change** button that opens the same dialog as double-clicking. Useful when the grid feels cramped on a small screen. Untick it to go back to the grid.
@@ -633,6 +691,8 @@ Keep a timetable to bring back later, for example "Term 1", "Exam week".
 | **Excel** | Everything in one Excel file: a sheet for each class, teacher and day |
 
 Clicking a button opens the Windows "Save As" window. Choose a folder and click **Save**. The PDFs are landscape. To print, open the PDF and press **Ctrl+P**.
+
+**If some sections have their own timings:** each class has its own times in the PDF and Excel, and the master PDF has a separate table for each set of timings on every day.
 
 ---
 
@@ -673,6 +733,8 @@ In the "Absent teachers" card. The number in brackets in the heading is how many
 - A red **Remove** at the right end – take them off the list.
 - With **Specific periods**, checkboxes numbered 1, 2, 3 … appear under the row. Tick the periods of leave.
 
+**If some sections have their own timings:** "Forenoon" and "Afternoon" follow the lunch break of each class's own section. With "Specific periods", the period numbers are those of each class; the classes the teacher has are written next to the number, for example "4 (9A)".
+
 ### 10.3 Creating the substitutions
 
 1. Click the blue **"🔁 Create substitutions"** at the bottom of the card. (It is faded while nobody is on the list or when there are no classes that day.)
@@ -701,6 +763,8 @@ In the "Absent teachers" card. The number in brackets in the heading is how many
 **Everything is saved automatically.** Open the same date later and the leave list and substitutions are still there.
 
 **If the leave list changes later** (for example one more teacher is absent), an orange box says "The absent list changed. Press Create substitutions again…". Click "Create substitutions" again. Rows you changed by hand are kept as far as possible.
+
+**If some sections have their own timings:** the app suggests only teachers who are free during those very minutes, in every section. The message and the PDF are in time order, with the time of each class.
 
 ### 10.4 Sharing on WhatsApp, PDF
 
@@ -754,6 +818,12 @@ In the top card, from left to right:
 
 During a break it shows "Break now. Next: Period 3"; before school "Before school"; after school "School is over for today.". In live mode the result refreshes itself every 30 seconds, so you can leave this page open on the staff-room computer.
 
+**If some sections have their own timings:**
+
+- **Whole school:** at the top, one line for each set of timings, for example "UP: Current period: Period 4" and "HS: Current period: Period 5". The table shows the period of each class. "Free teachers now" lists those who are free in every section where a period is going on.
+- **One class:** the periods and times of that class's section.
+- **One teacher:** for a teacher of both sections, the class now, the next class, and the day's classes in time order.
+
 ---
 
 ## 12. Today dashboard
@@ -769,6 +839,12 @@ Click **🏠 Today** in the menu. This is the first page when the app opens.
 - **Three buttons:** blue **"🔁 Mark leave & create substitutions"**, **"🕒 What is happening now"**, **"📅 Timetable"**.
 - **Absent today** card (only when someone is on leave): names and leave type. Below: red "… periods are not covered yet.", green "All periods are covered.", or orange "Substitutions not created yet.".
 - **Setup checklist:** ✅ done, ⬜ not done, with a **Go** button for each unfinished item.
+
+**Also, when needed:**
+
+- **Exam today:** on an exam day, the name of the exam appears at the top, with a warning if a room has no teacher. The **"Duty list"** button opens that day's duty.
+- **Unfinished entries:** if a form was left half filled, a button takes you back to it.
+- **Now:** if some sections have their own timings, the current period of each is shown.
 
 ---
 
@@ -886,6 +962,12 @@ The data is kept in `%APPDATA%\Samayam\samayam-data.json`. Each save keeps the p
 
 **Once a month:** **📊 Reports** → check that the "Substitutions taken" bars are about equal.
 
+**On an exam day:**
+
+1. Click **📝 Exam Duty**. Today is already chosen under "Duty of each day".
+2. If a teacher has not come: choose the teacher and the leave type under "Sudden leave" and press **"Mark leave and find a replacement"**.
+3. Send the day's list on WhatsApp, or print it for signatures. See [section 19](#19-exam-duty).
+
 ---
 
 ## 17. A few keyboard shortcuts that save time
@@ -895,6 +977,7 @@ Everything can be done with the mouse alone, but these make you faster. In the m
 | Key | What it does |
 |---|---|
 | Alt+1 … Alt+9, Alt+0 | Go straight to a menu page (Alt+1 = Today, Alt+3 = Leave & Substitution, Alt+4 = Timetable …) |
+| Alt+E | Exam Duty |
 | F1 | This guide |
 | Ctrl+F1 | Help for just the part you clicked |
 | Alt+L | Switch language |
@@ -944,8 +1027,8 @@ Lower "Max substitutions per teacher per day" in School Profile. Look at the "Su
 **A teacher has classes all day with no free period.**
 Set "Minimum free periods per teacher per day" in School Profile to at least 1 and generate again.
 
-**I changed School Profile but the change is gone.**
-Only in that form you must click the blue "Save school profile" at the bottom. Going to another page without it loses the changes.
+**I changed School Profile but nothing changed.**
+Open School Profile again; your changes are still there. They are used once you click the blue "Save school profile" at the bottom.
 
 **WhatsApp opened but the message is not there.**
 The message is on the clipboard. Open the group, right-click where you type → Paste, or Ctrl+V.
@@ -962,8 +1045,229 @@ Change Settings → Text size. If the grid is cramped, maximise the app window, 
 **I made a change to the timetable by mistake.**
 **↶ Undo** on the Timetable page, up to the last 40 changes, while the app stays open. Keep important timetables with "Save as version".
 
+**UP and HS have different timings. How do I enter that?**
+School Profile → "Periods and timings" → tick **"Some sections have different timings"**. Step by step in [section 6.2](#62-periods-and-timings).
+
+**The checkbox for different section timings is not there.**
+It appears only when more than one section is ticked under "Sections in this school". If all your classes are in one section, you do not need it.
+
+**I entered the section timings, and now there are many clashes.**
+The old timetable was made for the old timings. Generate it again.
+
+**How do I arrange exam duty?**
+See [section 19](#19-exam-duty). Questions about it are at its end.
+
 **I found a problem or have an idea.**
 Write it as an "Issue" at <https://github.com/hamsajaisal/samayam/issues>, in Malayalam or English. To add a screenshot: press **Windows+Shift+S**, select part of the screen, then press Ctrl+V in the issue.
+
+---
+
+## 19. Exam Duty
+
+Click **📝 Exam Duty** in the menu on the left (or press Alt+E). Enter the exam dates and the number of rooms, and the app decides who is in which room, who is in reserve and who is off. It uses the teachers you have already entered, so there is nothing to type again.
+
+**Words used here:**
+
+- **Room duty** – being in an exam room as the invigilator.
+- **Reserve** – teachers who are in school without a room, ready if someone does not come.
+- **Off day** – a day on which the teacher has no duty.
+- **Exam wing** – the team that counts and sorts the question papers and quickly brings anything that is missing. It has a leader.
+
+**How the page is laid out:** from top to bottom, under these headings:
+
+1. Exam days and rooms
+2. Teachers and exam wing
+3. Duty list
+4. Duty of each day – appears after the list is made
+5. Teacher chart – appears after the list is made
+6. New exam – at the very end; when there is no exam yet, only this part is there
+
+Parts 2, 5 and 6 have a **▸** arrow: click the heading to open or close them. Everything except the "New exam" form is saved as soon as you click outside a box; what you typed in that form is kept too, if you stop half way.
+
+**Quick start:** create the exam → check the rooms of each day → choose the exam wing and any special cases → **"Make duty list"** → print.
+
+> On exam days the app does not use the timetable. It takes it that there are no classes then.
+
+### 19.1 Creating an exam
+
+1. Go to the **"New exam"** part. If this is your first exam it is already open. Otherwise it is at the bottom of the page; click it to open.
+2. **"Exam name"** – for example "Onam exam – UP". It is printed on every list.
+3. **"First exam date"** and **"Last exam date"**. If the exam is on one day only, leave the last date empty. Click the 📅 icon at the right end of the box and pick the date.
+4. **"Rooms in the forenoon"** and **"Rooms in the afternoon"** – how many rooms have an exam. Enter **0** if there is no exam in that half of the day.
+5. **"Sections (their teachers are added)"** – click to tick the section. The teachers who teach in that section are added to the exam.
+6. Click the blue **"Create exam"**. The message at the bottom right says, for example, "Onam exam – UP: 6 exam days, 23 teachers."
+
+- **Holidays** between the two dates are left out: weekly holidays, and special days you marked as holidays.
+- **If something is missing**, the app says what it is and puts the cursor in that box.
+- **If LP, UP, HS and HSS teachers do not take duty for each other**, create a separate exam for each section.
+- **If they do share duty**, tick all those sections in one exam.
+
+### 19.2 Exam days and rooms
+
+There is one row for each exam day:
+
+- **"Rooms in the forenoon"**, **"Rooms in the afternoon"** – change the number for any day. **0** means there is no exam then.
+- **"Exam or note"** – for example "Maths". It is printed with that day.
+- **Remove** – take that day out.
+
+Type the new number and click outside the box.
+
+**To add another day:** choose the date in **"Add a date"** below the table and click **Add**.
+The new day starts with the number of rooms of the last day.
+
+#### Reserve, off days, times and room names
+
+These boxes are below the table:
+
+- **"Reserve teachers each forenoon / afternoon"** – how many reserve teachers you would like each time. Usually 3.
+- **"Reserve must not go below"** – the smallest reserve you can accept. To give someone an off day, the app may make the reserve smaller, but never below this number if there are enough teachers. Usually 1.
+- **"Off days for each teacher"** – how many days each teacher should be free. Enter **0** if nobody needs an off day.
+- **"Forenoon time (optional)"**, **"Afternoon time (optional)"** – for example "10:00–12:15". Only for the printed list and the message.
+- **"Room names, separated by commas (optional)"** – for example `5A, 5B, 6A, Hall`. The first name is used for room 1, the second for room 2, and so on. Without names, the rooms are called Room 1, Room 2 …
+- **"Exam name"** – to change the name later.
+
+### 19.3 Teachers and exam wing
+
+There is one row for each teacher, with three lists.
+
+Click a list and choose. It is saved at once.
+
+**1. Work:**
+
+- **"Room duty"** – for most teachers. Nothing to change.
+- **"Exam wing"** – counts and sorts the question papers, and brings any missing paper, map or sheet. No room duty, no reserve turn.
+- **"Exam wing leader"** – there is one leader. If you choose another, the earlier leader becomes an ordinary member.
+
+The number of exam wing members, their names and the leader are written above the table. How many members you need is for the school to decide.
+
+**2. Duty time:** **"Forenoon and afternoon"**, **"Forenoon only"** or **"Afternoon only"**. Use this for a teacher who can come for only half the day.
+
+**3. Off day:**
+
+- **"Automatic"** – the app chooses the day.
+- **A date** – if the teacher wants that day off. The app gives no duty on that day.
+- **"No off needed (e.g. daily wages)"** – the teacher can have duty every day.
+
+For the exam wing, "Duty time" and "Off day" are switched off, because they have no room duty.
+
+**Adding or removing a teacher:** choose the name in **"Add teacher"** below the table and press **Add**. **Remove** in a row takes that teacher out of this exam only; nothing changes on the Teachers page.
+
+> When you create the next exam, these choices come by themselves. You only change what is different.
+
+### 19.4 Making the duty list
+
+1. First read the line under the heading, for example "48 room duties, 9 teachers for room duty – about 5.3 each".
+2. If there are not enough teachers at some time, a message says when, for example "… 5 rooms, but only 4 teachers can come". You can still make the list, but some rooms may be empty.
+3. Click the blue **"Make duty list"**. The result appears below the button.
+
+**What the app puts first:**
+
+1. Every room has a teacher.
+2. Every teacher gets an off day.
+3. The reserve is as large as you asked, but never below your lower limit if there are enough teachers.
+
+**How it stays fair:**
+
+- Everyone gets the same number of room duties, or a difference of one. Teachers who can come only for half the day, or who have fixed off days, may differ a little more.
+- Forenoon and afternoon turns are balanced.
+- The reserve is not always the same people.
+- A teacher gets a different room each time, where possible.
+- Duty both in the forenoon and in the afternoon of one day is kept as rare as possible.
+
+#### Messages after the list is made
+
+- **"Every room has a teacher, and the reserves and off days are complete."** – all is well.
+- **"No teacher for duty"** – the rooms without a teacher, with date and time. Reduce the rooms or add teachers, and make the list again.
+- **"Exam wing members are in rooms, because the reserves are finished"** – with the names.
+- **"No off day was possible for"** – with the names. Reduce "Reserve must not go below", reduce rooms, or add teachers. For those who do not need an off day, choose "No off needed".
+- **"Fewer reserves than wanted"** – on which days, and how many there are. Often this is only because off days were given.
+- **"Days, rooms or teachers were changed after this list was made"** – you changed something above. The list is still the old one; make it again.
+
+**Making it again:** the same button is now called **"Make the duty list again"**. The app asks first, because changes made by hand and marked leaves will be lost.
+
+### 19.5 The duty of each day
+
+1. Choose the day in the **Date** list. Today, or the next exam day, is already chosen.
+2. The table has a row for each room, and a column each for the forenoon and the afternoon.
+3. Below the table are the reserve teachers, the exam wing, those who are off, and those who are absent.
+
+**To change the teacher of a room:**
+
+1. Click that room's list.
+2. Choose a name. The names are in groups:
+   - **"Reserve"** and **"No duty at this time"** – the best choices.
+   - **"Exam wing"**, **"Exam wing leader"** – only when really needed.
+   - **"Usually not at this time"** – for example a teacher you marked "Forenoon only".
+   - **"Off day"** – someone who is off that day. If you choose them, they lose that off day.
+   - **"Change places with"** – teachers who are in another room now. The two teachers change rooms.
+3. It is saved at once.
+
+The teacher who was in the room goes to the reserve. A teacher who has duty in another exam at that time is not in the list at all.
+
+### 19.6 Sudden leave
+
+Use this when a teacher does not come on an exam day. It is in the "Duty of each day" part, above the table.
+
+1. Choose the day in the **Date** list.
+2. Choose the teacher in the **Teacher** list.
+3. **Leave type** – Full day, Forenoon or Afternoon.
+4. Click **"Mark leave and find a replacement"**. The new name appears in the table, with "In place of" and the absent teacher's name below it.
+
+**Who is taken, in this order:**
+
+1. A reserve teacher – the one with the fewest duties first.
+2. A teacher with no duty at that time.
+3. A member of the exam wing.
+4. The exam wing leader.
+5. If nobody is left: **"No teacher for duty"**. Then change that room by hand, or put two rooms together.
+
+Teachers who are off are never called by the app. If you want to call one, choose the name by hand ([section 19.5](#195-the-duty-of-each-day)).
+
+- If the teacher had no room at that time, the app says that no replacement is needed.
+- **If the teacher comes after all:** press **"Cancel leave"** next to the name. The teacher gets the room back, and the replacement goes back to the reserve.
+- This leave is only for the exam. It is not counted on the Leave & Substitution page or in Reports.
+
+### 19.7 Printing and sharing
+
+The buttons are at the end of the "Duty of each day" part:
+
+- **"PDF: this day"** – the list of the chosen day: room, teacher and a **signature** column, then reserve, exam wing and off days. Put it in the staff room.
+- **"PDF: all days"** – the same, one page for each day.
+- **"PDF: teacher chart"** – one page (or more) with every teacher's duties for the whole exam.
+- **Excel** – all of this in one file, if you want to change it yourself.
+- **"Share on WhatsApp"** – opens WhatsApp with the list of the chosen day as a message. Choose the staff group and send. The message is also copied, so if it does not appear, paste it with **Ctrl+V**.
+- **"Copy text"** – only copies the message.
+
+For a PDF or Excel file, the Windows "Save" window opens with a name filled in. Click **Save**.
+
+### 19.8 Teacher chart
+
+Click **"▸ Teacher chart"** to open it.
+There is a row for each teacher and a column for each day: the room, "Reserve", "Off", "Exam wing" or "Absent". The last two columns are the total room duties and reserve turns. Use it to see whether duties are shared fairly, and to tell a teacher all their duties at once.
+
+### 19.9 Several exams, and deleting an exam
+
+- When there is more than one exam, an **Exam** list appears at the top of the page. Choose the exam you want to see.
+- If a teacher is in two exams, for example UP and HS on the same days, the app never gives that teacher duty in both at the same time. Make the list of one exam first, then the other.
+- **"Delete this exam"** removes the exam and its duty list. The app asks first. It cannot be undone, so save a PDF if you need a record.
+- Old exams do no harm. Keep the last one, so that the next exam starts with the same teachers' choices.
+
+### 19.10 Questions about exam duty
+
+**"No off day was possible for …" appears.**
+There are too few teachers for that many rooms. For example: with 9 teachers, 5 rooms, and a reserve that must not go below 3, only one teacher can be off each day. In 6 days that is only 6 of the 9. Reduce "Reserve must not go below", or choose "No off needed" for those who do not need it.
+
+**One teacher has more duties than the others.**
+Look at the "Duty time" and "Off day" of the others. If some come only in the forenoon, the afternoon duties go to the rest.
+
+**A teacher is missing from the exam.**
+Only teachers who teach in the ticked section are added. Choose the name in "Add teacher" ([section 19.3](#193-teachers-and-exam-wing)).
+
+**A holiday was declared during the exam.**
+Remove that day in "Exam days and rooms", add the new date, and make the list again.
+
+**I need to seat the pupils in the rooms too.**
+The app does not do that yet. It only arranges the teachers' duty.
 
 ---
 
